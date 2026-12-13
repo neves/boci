@@ -330,7 +330,7 @@ if (!profile) {
 const ociBin = Bun.which("oci");
 if (!ociBin) {
   console.error(
-    "Reference CLI `oci` not found. Install with: uv tool install --python 3.12 oci-cli==3.96.3",
+    "Reference CLI `oci` not found. Install with: uv tool install --python 3.12 oci-cli==3.98.0",
   );
   process.exit(2);
 }

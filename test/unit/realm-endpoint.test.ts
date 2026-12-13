@@ -34,7 +34,8 @@ test("inserts a dotted service parameter into a realm-specific endpoint", () => 
 });
 
 test("removes the optional dotted service parameter when it is absent", () => {
-  expect(resolveEndpoint(client, regions, options).resolved).toBe(
-    "https://objectstorage.us-ashburn-1.oraclecloud.com",
-  );
+  expect(
+    resolveEndpoint(client, regions, { ...options, serviceParams: {} })
+      .resolved,
+  ).toBe("https://objectstorage.us-ashburn-1.oraclecloud.com");
 });

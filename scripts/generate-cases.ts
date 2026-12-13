@@ -356,7 +356,7 @@ for (const service of services) {
   if (!(await specFile.exists())) continue;
   const spec = (await specFile.json()) as { commands: Record<string, Command> };
   for (const kind of kinds) {
-    const casePath = `${casesDir}/${kind.file}-${service}.json`;
+    const casePath = `${Bun.env.BOCI_CASES_OUTPUT ?? casesDir}/${kind.file}-${service}.json`;
     const generated: Record<string, unknown>[] = [];
     for (const [command, node] of Object.entries(spec.commands)) {
       const key = `${service} ${command}`;
@@ -413,7 +413,10 @@ for (const service of services) {
           id: `${kind.file}-${service}-${command.replaceAll(" ", "-")}-force`,
           argv: [...argv, "--force"],
           stdin: undefined,
-          expect: { stdout: "" },
+          expect:
+            key === "nosql row delete"
+              ? { stdoutContains: '"is-success"' }
+              : { stdout: "" },
         });
       }
     }

@@ -160,8 +160,10 @@ export function resolveEndpoint(
 
 function applyServiceParams(
   endpoint: string,
-  params: Record<string, string> = {},
+  params?: Record<string, string>,
 ): string {
+  // The SDK expands service placeholders only when preparing a request.
+  if (!params) return endpoint;
   return endpoint.replace(
     /\{([A-Za-z][A-Za-z0-9]*)(\+Dot)?\}/g,
     (_token, name: string, dot: string | undefined) => {

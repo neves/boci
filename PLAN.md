@@ -1,13 +1,13 @@
 # boci plan
 
-boci is a Bun drop-in for the Reference CLI (`oci-cli==3.96.3`, Python 3.12). Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/). How to execute one step: [AGENTS.md](AGENTS.md).
+boci is a Bun drop-in for the Reference CLI (`oci-cli==3.98.0`, Python 3.12). Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/). How to execute one step: [AGENTS.md](AGENTS.md).
 
 This file is the **Ladder**. Work top to bottom. Each `- [ ]` item is one baby step = one commit. `bun run status` parses this file, so keep the checkbox format exact. Tick an item only when its acceptance check passes.
 
 ## Targets
 
 - Parity: same stdout (byte-exact after masks), same parsed stderr error, same exit code, same config/env behavior. Help: same flags and descriptions, layout may differ.
-- `boci --version` prints `3.96.3`.
+- `boci --version` prints `3.98.0`.
 - Startup: `--version` < 50 ms, first request on the wire < 100 ms (Reference CLI: ~420 ms just for `--version`).
 - Builds: linux-x64, linux-arm64, darwin-x64, darwin-arm64. Windows is a late rung.
 - Default `bun test` is fully offline. Live account only via `bun run parity:live` during implementation.

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-12
+
+### Changed
+
+- Updated the reference CLI to `oci-cli==3.98.0` and added parity coverage for 25 new commands across BDS, Compute Management, Data Safe, Database, GoldenGate, Load Balancer, and Recovery.
+- Removed `--migration-settings` from Oracle migration clone, create, and update commands and `--kms-key-id` from Fusion environment updates to match the reference CLI.
+
+### Fixed
+
+- Validate database patch actions before sending requests and resolve Object Storage namespace placeholders at request time.
+- Isolate case generator tests so they leave checked-in parity cases unchanged.
+
 ## [0.0.2] - 2026-11-26
 
 ### Added

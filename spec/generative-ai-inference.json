@@ -2,7 +2,7 @@
   "service": "generative-ai-inference",
   "top": {
     "hidden": false,
-    "help": "OCI Generative AI is a fully managed service that provides a set of state-of-the-art, customizable large language models (LLMs) that cover a wide range of use cases for text generation, summarization, and text embeddings.\n\nUse the Generative AI service inference CLI to access your custom model endpoints, or to try the out-of-the-box models to [chat], [generate text], [summarize], and [create text embeddings].\n\nTo use a Generative AI custom model for inference, you must first create an endpoint for that model. Use the [Generative AI service management CLI] to [create a custom model] by fine-tuning an out-of-the-box model, or a previous version of a custom model, using your own data. Fine-tune the custom model on a [fine-tuning dedicated AI cluster]. Then, create a [hosting dedicated AI cluster] with an [endpoint] to host your custom model. For resource management in the Generative AI service, use the [Generative AI service management CLI].\n\nTo learn more about the service, see the [Generative AI documentation].\n\n**Important:** The IP addresses behind each DNS endpoint might change over time. Always use the DNS hostname listed under the following **CLI Endpoints** section and avoid using hard-coded fixed IP addresses.",
+    "help": "OCI Generative AI is Oracle Cloud Infrastructure's Enterprise AI platform for building, deploying, and governing AI applications at scale. It provides access to foundational models, imported models, and fine-tuned custom models, along with agent-development capabilities and governance controls for production AI workloads.\n\n Use the OCI Generative AI service inference CLI to invoke on-demand foundational models and endpoints hosted on dedicated AI clusters. Dedicated endpoints can serve foundational, imported, or fine-tuned custom models. You can use the CLI to chat with models, embed and rerank text, and apply guardrails to evaluate and help control model inputs and outputs.\n\nUse the [Generative AI service management CLI] to create and manage Generative AI resources, including imported models, custom models, dedicated AI clusters, endpoints, guardrails, hosted applications, semantic stores, and vector stores.\n\nFor Enterprise AI NL2SQL, see the [NL2SQL CLI].\n\nTo learn more about the service, see the [Generative AI documentation].\n\n**Important:** The IP addresses behind each DNS endpoint might change over time. Always use the DNS hostname listed under the following **CLI Endpoints** section and avoid using hard-coded fixed IP addresses.\n\n**IPv6 Endpoints:** The Generative AI Service CLI provides both IPv4 and dual-stack (IPv4 and IPv6) endpoints. By default, OCI-published SDKs and the CLI use IPv4-only endpoints. Use the dual-stack CLI endpoint to connect over IPv6 while remaining compatible with IPv4-only endpoints. Dual-stack endpoints use the dual-stack CLI endpoint format: <code>https://{service}.{region}.ds.oci.{secondLevelDomain}</code>.",
     "shortHelp": "Generative AI Service Inference",
     "params": [
       {
@@ -27,7 +27,7 @@
     ],
     "helpDoc": {
       "usage": "[OPTIONS] COMMAND [ARGS]...",
-      "text": "OCI Generative AI is a fully managed service that provides a set of state-of-the-art, customizable large language models (LLMs) that cover a wide range of use cases for text generation, summarization, and text embeddings.\n\nUse the Generative AI service inference CLI to access your custom model endpoints, or to try the out-of-the-box models to [chat], [generate text], [summarize], and [create text embeddings].\n\nTo use a Generative AI custom model for inference, you must first create an endpoint for that model. Use the [Generative AI service management CLI] to [create a custom model] by fine-tuning an out-of-the-box model, or a previous version of a custom model, using your own data. Fine-tune the custom model on a [fine-tuning dedicated AI cluster]. Then, create a [hosting dedicated AI cluster] with an [endpoint] to host your custom model. For resource management in the Generative AI service, use the [Generative AI service management CLI].\n\nTo learn more about the service, see the [Generative AI documentation].\n\n**Important:** The IP addresses behind each DNS endpoint might change over time. Always use the DNS hostname listed under the following **CLI Endpoints** section and avoid using hard-coded fixed IP addresses.",
+      "text": "OCI Generative AI is Oracle Cloud Infrastructure's Enterprise AI platform for building, deploying, and governing AI applications at scale. It provides access to foundational models, imported models, and fine-tuned custom models, along with agent-development capabilities and governance controls for production AI workloads.\n\n Use the OCI Generative AI service inference CLI to invoke on-demand foundational models and endpoints hosted on dedicated AI clusters. Dedicated endpoints can serve foundational, imported, or fine-tuned custom models. You can use the CLI to chat with models, embed and rerank text, and apply guardrails to evaluate and help control model inputs and outputs.\n\nUse the [Generative AI service management CLI] to create and manage Generative AI resources, including imported models, custom models, dedicated AI clusters, endpoints, guardrails, hosted applications, semantic stores, and vector stores.\n\nFor Enterprise AI NL2SQL, see the [NL2SQL CLI].\n\nTo learn more about the service, see the [Generative AI documentation].\n\n**Important:** The IP addresses behind each DNS endpoint might change over time. Always use the DNS hostname listed under the following **CLI Endpoints** section and avoid using hard-coded fixed IP addresses.\n\n**IPv6 Endpoints:** The Generative AI Service CLI provides both IPv4 and dual-stack (IPv4 and IPv6) endpoints. By default, OCI-published SDKs and the CLI use IPv4-only endpoints. Use the dual-stack CLI endpoint to connect over IPv6 while remaining compatible with IPv4-only endpoints. Dual-stack endpoints use the dual-stack CLI endpoint format: <code>https://{service}.{region}.ds.oci.{secondLevelDomain}</code>.",
       "records": [
         [
           "-?, -h, --help",
@@ -349,7 +349,7 @@
       "hidden": false,
       "helpDoc": {
         "usage": "[OPTIONS]",
-        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
         "records": [
           [
             "--guardrail-configs COMPLEX TYPE",
@@ -386,7 +386,7 @@
           "allowExtra": false
         }
       },
-      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
       "callback": "services.generative_ai_inference.src.oci_cli_generative_ai_inference.generated.generativeaiinference_cli.apply_guardrails",
       "jsonExamples": {
         "full": {
@@ -398,7 +398,7 @@
             "__bociJsonRef": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c"
           },
           "guardrailConfigs": {
-            "__bociJsonRef": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e"
+            "__bociJsonRef": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285"
           },
           "guardrailVersionConfig": {
             "__bociJsonRef": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf"
@@ -407,7 +407,7 @@
         "params": {
           "input": "e87b09a23e8ec770b427ddb13ad439221214d69baa5736f803fd2e0bd4af7a1a",
           "multimodal-input": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c",
-          "guardrail-configs": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e",
+          "guardrail-configs": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285",
           "guardrail-version-config": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf"
         }
       },
@@ -621,7 +621,7 @@
       "hidden": false,
       "helpDoc": {
         "usage": "[OPTIONS]",
-        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
         "records": [
           [
             "--guardrail-configs COMPLEX TYPE",
@@ -658,7 +658,7 @@
           "allowExtra": false
         }
       },
-      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
       "callback": "services.generative_ai_inference.src.oci_cli_generative_ai_inference.generated.generativeaiinference_cli.apply_guardrails_guardrails_image_input",
       "jsonExamples": {
         "full": {
@@ -667,7 +667,7 @@
             "__bociJsonRef": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c"
           },
           "guardrailConfigs": {
-            "__bociJsonRef": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e"
+            "__bociJsonRef": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285"
           },
           "guardrailVersionConfig": {
             "__bociJsonRef": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf"
@@ -678,7 +678,7 @@
         },
         "params": {
           "multimodal-input": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c",
-          "guardrail-configs": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e",
+          "guardrail-configs": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285",
           "guardrail-version-config": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf",
           "input-image-url": "6d80a0278b7d483ff5abdaf46b1c74bd1a0f2564470381704a68394dbcb4e8f4"
         }
@@ -905,7 +905,7 @@
       "hidden": false,
       "helpDoc": {
         "usage": "[OPTIONS]",
-        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+        "text": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
         "records": [
           [
             "--guardrail-configs COMPLEX TYPE",
@@ -943,7 +943,7 @@
           "allowExtra": false
         }
       },
-      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
+      "help": "Applies guardrails to the input content, including content moderation, PII detection, and prompt injection protection. Topic moderation evaluates the request against customer-defined topics supplied in `guardrailConfigs.topicConfig`. The topic configuration is request-scoped and is not stored as a reusable customer resource. When topic moderation is configured, the response contains one classification result for every supplied topic, in the same order as the request. When topic moderation is configured, `input` must be omitted, `multimodalInput` must contain exactly one text item, and `guardrailVersionConfig.guardrailVersion` must specify a topic-supported guardrail version. The text item's `languageCode` is optional; when provided, it must be `en` or an English regional variant. Images in a mixed request are ignored by topic moderation. Supplying `input`, an image-only request, multiple text items, an invalid or non-English language code, or an unsupported guardrail version results in a 400 response. Topic validation failures use one of these error codes: `INVALID_TOPIC`, `DUPLICATE_TOPIC`, `TOPIC_LIMIT_EXCEEDED`, `INVALID_TOPIC_EXAMPLE`, `UNSUPPORTED_LANGUAGE`, or `UNSUPPORTED_TOPIC_INPUT`. Case 1: Use `input` when the customer wants simple single-text moderation. Existing customers can continue to use this field without changing their current integration. Case 2: Use `multimodalInput` when the customer wants moderation over text, image, or a combination of both. `multimodalInput` supports a single text item, an array of text items only, an array of images only, or a mixed ordered combination of text and image items. Clients may provide `input`, `multimodalInput`, or both. At least one of these fields must be provided. If both `input` and `multimodalInput` are provided, the service will process `input` and discard `multimodalInput`. \n[Command Reference](applyGuardrails)",
       "callback": "services.generative_ai_inference.src.oci_cli_generative_ai_inference.generated.generativeaiinference_cli.apply_guardrails_guardrails_text_input",
       "jsonExamples": {
         "full": {
@@ -954,7 +954,7 @@
             "__bociJsonRef": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c"
           },
           "guardrailConfigs": {
-            "__bociJsonRef": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e"
+            "__bociJsonRef": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285"
           },
           "guardrailVersionConfig": {
             "__bociJsonRef": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf"
@@ -962,7 +962,7 @@
         },
         "params": {
           "multimodal-input": "67889bef537ad9471b0c6e09681ae342c074eae67ede2b4268f44d6f2e9dcb9c",
-          "guardrail-configs": "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e",
+          "guardrail-configs": "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285",
           "guardrail-version-config": "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf"
         }
       },
@@ -1226,6 +1226,10 @@
             "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax.\n [required]"
           ],
           [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
+          ],
+          [
             "--from-json TEXT",
             "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
           ],
@@ -1245,6 +1249,7 @@
       "jsonExamples": {
         "full": {
           "compartmentId": "string",
+          "opcGuardrailMetadata": "string",
           "servingMode": {
             "__bociJsonRef": "83afe7814097f97fc25279e088d7f16126acc1c64b54dd932f86cc8a7c00aafd"
           },
@@ -1282,6 +1287,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -1289,6 +1297,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -1372,6 +1386,24 @@
         },
         {
           "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
           "name": "from_json",
           "opts": ["--from-json"],
           "secondaryOpts": [],
@@ -1425,6 +1457,10 @@
           [
             "--chat-request-message TEXT",
             "The text that the user inputs for the model to respond to. [required]"
+          ],
+          [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
           ],
           [
             "--chat-request-chat-history COMPLEX TYPE",
@@ -1543,6 +1579,7 @@
         "full": {
           "compartmentId": "string",
           "chatRequestMessage": "string",
+          "opcGuardrailMetadata": "string",
           "chatRequestIsSearchQueriesOnly": true,
           "chatRequestPreambleOverride": "string",
           "chatRequestIsStream": true,
@@ -1627,6 +1664,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -1634,6 +1674,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -1891,6 +1937,24 @@
           "type": "text",
           "typeClass": "click.types.StringParamType",
           "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
           "multiple": false,
           "nargs": 1,
           "isFlag": false,
@@ -2396,6 +2460,10 @@
             "A list of chat messages in chronological order, representing a conversation between the user and the model.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax.\n [required]"
           ],
           [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
+          ],
+          [
             "--chat-request-documents COMPLEX TYPE",
             "A list of relevant documents that the model can refer to for generating grounded responses to the user's requests. Some example keys that you can add to the dictionary are \"text\", \"author\", and \"date\". Keep the total word count of the strings in the dictionary to 300 words or less.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -2503,6 +2571,7 @@
       "jsonExamples": {
         "full": {
           "compartmentId": "string",
+          "opcGuardrailMetadata": "string",
           "chatRequestToolsChoice": "REQUIRED|NONE",
           "chatRequestIsStrictToolsEnabled": true,
           "chatRequestIsLogProbsEnabled": true,
@@ -2590,6 +2659,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -2597,6 +2669,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -2841,6 +2919,24 @@
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
           "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
           "multiple": false,
           "nargs": 1,
           "isFlag": false,
@@ -3308,6 +3404,10 @@
             "The OCID of the endpoint to use. [required]"
           ],
           [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
+          ],
+          [
             "--from-json TEXT",
             "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
           ],
@@ -3328,6 +3428,7 @@
         "full": {
           "compartmentId": "string",
           "servingModeEndpointId": "string",
+          "opcGuardrailMetadata": "string",
           "chatRequest": {
             "__bociJsonRef": "706df81a8f6ba54cc0378fe6686a75d79887fcecc7600321b4037099c1b4d125"
           }
@@ -3360,6 +3461,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -3367,6 +3471,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -3461,6 +3571,24 @@
         },
         {
           "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
           "name": "from_json",
           "opts": ["--from-json"],
           "secondaryOpts": [],
@@ -3510,6 +3638,10 @@
           [
             "--serving-mode COMPLEX TYPE",
             "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax.\n [required]"
+          ],
+          [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
           ],
           [
             "--chat-request-messages COMPLEX TYPE",
@@ -3635,6 +3767,7 @@
       "jsonExamples": {
         "full": {
           "compartmentId": "string",
+          "opcGuardrailMetadata": "string",
           "chatRequestReasoningEffort": "NONE|MINIMAL|LOW|MEDIUM|HIGH",
           "chatRequestVerbosity": "LOW|MEDIUM|HIGH",
           "chatRequestIsStream": true,
@@ -3733,6 +3866,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -3740,6 +3876,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -3990,6 +4132,24 @@
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
           "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
           "multiple": false,
           "nargs": 1,
           "isFlag": false,
@@ -4528,7 +4688,11 @@
           ],
           [
             "--serving-mode-model-id TEXT",
-            "The unique ID of a model to use. You can use the [ListModels] API to list the available models. [required]"
+            "The ID of the on-demand model or routing profile to use. Use ListModels to list available models and ListRoutingProfiles to list available routing profiles.\n\nFor Chat, EmbedText, and RerankText, a region-only routing profile requires `<routing-profile-ocid>/<model-id>`. The routing profile must belong to the region receiving the request. The model ID selects the model for this request; it does not change the stored profile. The separator is the first `/` after the complete routing profile OCID. The remaining model ID is preserved, including any `/` characters. Do not URL-encode this value. A direct model ID, including a provider-qualified ID containing `/`, remains a direct model ID and is not interpreted as a routing profile reference.\n\nUse a model-bound routing profile's OCID without a model suffix to select its stored model. A region-only profile without a model suffix, a model-bound profile with a model suffix, an empty suffix, and a suffix referencing another routing profile or a dedicated endpoint are invalid. The compound form is supported for Chat, EmbedText, and RerankText only; it does not enable unsupported API/model combinations or other operations using this serving mode. The profile's allowed regions constrain every execution attempt. Providing both a routing profile and the opc-genai-preferred-routing-regions header returns HTTP 400, even if their regions match. Existing profile READ and operation-specific model authorization still apply; the inference compartment is not replaced by the profile's compartment. [required]"
+          ],
+          [
+            "--opc-guardrail-metadata TEXT",
+            "Optional JSON metadata used to select a Guardrails system version, for example `{\"guardrailVersion\":\"1.1.2\"}`."
           ],
           [
             "--from-json TEXT",
@@ -4551,6 +4715,7 @@
         "full": {
           "compartmentId": "string",
           "servingModeModelId": "string",
+          "opcGuardrailMetadata": "string",
           "chatRequest": {
             "__bociJsonRef": "706df81a8f6ba54cc0378fe6686a75d79887fcecc7600321b4037099c1b4d125"
           }
@@ -4583,6 +4748,9 @@
           },
           "opc-request-id": {
             "arg": "opc_request_id"
+          },
+          "opc-guardrail-metadata": {
+            "arg": "opc_guardrail_metadata"
           }
         },
         "body": "chat_details",
@@ -4590,6 +4758,12 @@
         "paginated": false
       },
       "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["opc_guardrail_metadata"],
+          "param": "opc_guardrail_metadata",
+          "when": "opc_guardrail_metadata is not None"
+        },
         {
           "target": "kwarg",
           "key": ["opc_request_id"],
@@ -4672,6 +4846,24 @@
           "type": "text",
           "typeClass": "click.types.StringParamType",
           "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "opc_guardrail_metadata",
+          "opts": ["--opc-guardrail-metadata"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
           "multiple": false,
           "nargs": 1,
           "isFlag": false,
@@ -4783,7 +4975,7 @@
         "full": {
           "compartmentId": "string",
           "isEcho": true,
-          "embeddingTypes": "float|int8|uint8|binary|ubinary|base64",
+          "embeddingTypes": ["float|int8|uint8|binary|ubinary|base64"],
           "outputDimensions": 0,
           "truncate": "NONE|START|END",
           "inputType": "SEARCH_DOCUMENT|SEARCH_QUERY|CLASSIFICATION|CLUSTERING|IMAGE",
@@ -5006,7 +5198,7 @@
           "type": "choice",
           "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
           "required": false,
-          "multiple": false,
+          "multiple": true,
           "nargs": 1,
           "isFlag": false,
           "count": false,
@@ -7248,7 +7440,7 @@
           ],
           [
             "--serving-mode-model-id TEXT",
-            "The unique ID of a model to use. You can use the [ListModels] API to list the available models. [required]"
+            "The ID of the on-demand model or routing profile to use. Use ListModels to list available models and ListRoutingProfiles to list available routing profiles.\n\nFor Chat, EmbedText, and RerankText, a region-only routing profile requires `<routing-profile-ocid>/<model-id>`. The routing profile must belong to the region receiving the request. The model ID selects the model for this request; it does not change the stored profile. The separator is the first `/` after the complete routing profile OCID. The remaining model ID is preserved, including any `/` characters. Do not URL-encode this value. A direct model ID, including a provider-qualified ID containing `/`, remains a direct model ID and is not interpreted as a routing profile reference.\n\nUse a model-bound routing profile's OCID without a model suffix to select its stored model. A region-only profile without a model suffix, a model-bound profile with a model suffix, an empty suffix, and a suffix referencing another routing profile or a dedicated endpoint are invalid. The compound form is supported for Chat, EmbedText, and RerankText only; it does not enable unsupported API/model combinations or other operations using this serving mode. The profile's allowed regions constrain every execution attempt. Providing both a routing profile and the opc-genai-preferred-routing-regions header returns HTTP 400, even if their regions match. Existing profile READ and operation-specific model authorization still apply; the inference compartment is not replaced by the profile's compartment. [required]"
           ],
           [
             "--top-n INTEGER",
@@ -7997,14 +8189,42 @@
       ],
       null
     ],
-    "adc03b0688b43b04f153dfe443ffcf7a8813fbfdeb9e16f68dafb24ac49e9f4e": {
+    "117271a3be1aa4978328f177cfe973641c8114c7140a077e48ebac2eae3cf285": {
       "contentModerationConfig": {
         "categories": ["string", "string"]
       },
       "personallyIdentifiableInformationConfig": {
         "types": ["string", "string"]
       },
-      "promptInjectionConfig": {}
+      "promptInjectionConfig": {},
+      "topicConfig": {
+        "fewShotExamples": [
+          {
+            "classification": {
+              "string1": "string",
+              "string2": "string"
+            },
+            "userText": "string"
+          },
+          {
+            "classification": {
+              "string1": "string",
+              "string2": "string"
+            },
+            "userText": "string"
+          }
+        ],
+        "topics": [
+          {
+            "description": "string",
+            "name": "string"
+          },
+          {
+            "description": "string",
+            "name": "string"
+          }
+        ]
+      }
     },
     "e5e2d6944d314753f13d343b5dcdf1e56ba8d7025be0e0481cbf2d713a3f8aaf": {
       "guardrailVersion": "string"
@@ -9293,7 +9513,7 @@
           ["audio_url", "AudioUrl", "audioUrl"]
         ],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": "ChatContent"
       },
@@ -9360,7 +9580,7 @@
       "ChatContent": {
         "attributes": [["type", "str", "type"]],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": {
           "field": "type",
@@ -9888,7 +10108,7 @@
           ["document_url", "DocumentUrl", "documentUrl"]
         ],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": "ChatContent"
       },
@@ -10099,7 +10319,8 @@
             "prompt_injection_config",
             "PromptInjectionConfiguration",
             "promptInjectionConfig"
-          ]
+          ],
+          ["topic_config", "TopicConfiguration", "topicConfig"]
         ]
       },
       "GuardrailVersionCollection": {
@@ -10165,7 +10386,8 @@
             "prompt_injection",
             "PromptInjectionProtectionResult",
             "promptInjection"
-          ]
+          ],
+          ["topic_moderation", "TopicModerationResult", "topicModeration"]
         ]
       },
       "GuardrailsTextInput": {
@@ -10185,7 +10407,7 @@
           ["image_url", "ImageUrl", "imageUrl"]
         ],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": "ChatContent"
       },
@@ -10415,7 +10637,7 @@
           ["text", "str", "text"]
         ],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": "ChatContent"
       },
@@ -10519,6 +10741,38 @@
         },
         "discriminator": "Message"
       },
+      "TopicConfiguration": {
+        "attributes": [
+          ["topics", "list[TopicDefinition]", "topics"],
+          [
+            "few_shot_examples",
+            "list[TopicModerationExample]",
+            "fewShotExamples"
+          ]
+        ]
+      },
+      "TopicDefinition": {
+        "attributes": [
+          ["name", "str", "name"],
+          ["description", "str", "description"]
+        ]
+      },
+      "TopicModerationExample": {
+        "attributes": [
+          ["user_text", "str", "userText"],
+          ["classification", "dict(str, str)", "classification"]
+        ]
+      },
+      "TopicModerationResult": {
+        "attributes": [["topics", "list[TopicModerationTopicResult]", "topics"]]
+      },
+      "TopicModerationTopicResult": {
+        "attributes": [
+          ["name", "str", "name"],
+          ["score", "float", "score"],
+          ["is_matched", "str", "isMatched"]
+        ]
+      },
       "UrlCitation": {
         "attributes": [
           ["start_index", "int", "startIndex"],
@@ -10561,7 +10815,7 @@
           ["video_url", "VideoUrl", "videoUrl"]
         ],
         "enums": {
-          "type": ["TEXT", "IMAGE"]
+          "type": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "DOCUMENT"]
         },
         "discriminator": "ChatContent"
       },

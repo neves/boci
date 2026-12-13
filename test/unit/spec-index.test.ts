@@ -20,7 +20,7 @@ const leaves = (node: Node): number =>
     : 1;
 
 test("spec index is extracted from the pinned Reference CLI", () => {
-  expect(index.referenceVersion).toBe("3.96.3");
+  expect(index.referenceVersion).toBe("3.98.0");
 });
 
 test("spec index contains os ns get as a leaf command", () => {

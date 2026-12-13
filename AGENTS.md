@@ -1,10 +1,10 @@
 # boci
 
-A Bun drop-in for Oracle's `oci` CLI (all 9,372 leaf commands verified against `oci-cli==3.96.3`; Ladder complete). Read [GLOSSARY.md](GLOSSARY.md) for vocabulary and [docs/adr/](docs/adr/) for the decisions that must not be "fixed". [PLAN.md](PLAN.md) is the Ladder.
+A Bun drop-in for Oracle's `oci` CLI (all 9,397 leaf commands verified against `oci-cli==3.98.0`; Ladder complete). Read [GLOSSARY.md](GLOSSARY.md) for vocabulary and [docs/adr/](docs/adr/) for the decisions that must not be "fixed". [PLAN.md](PLAN.md) is the Ladder.
 
 ## Ground rules
 
-- The Reference CLI is `oci-cli==3.96.3` on Python 3.12, installed with `uv tool install --python 3.12 oci-cli==3.96.3`. Its behavior defines correct. Never "improve" on it.
+- The Reference CLI is `oci-cli==3.98.0` on Python 3.12, installed with `uv tool install --python 3.12 oci-cli==3.98.0`. Its behavior defines correct. Never "improve" on it.
 - Bun-native code (use the `bun` skill). No runtime dependencies except a JMESPath library. No OCI SDK.
 - Put reusable code specific to boci in `src/lib/`. Put generic helpers that can be reused outside boci in `src/utils/`.
 - Checks: `bun run verify` (`bun fmt --check`, `bun check`, build, then `bun test` with every Parity case, generated ones included, against the compiled `dist/boci`; quiet) and `mise exec -- bun lint` (Bun canary pinned in `mise.toml`; keep 0 warnings). CI runs `bun run verify` on Linux, macOS, and Windows.

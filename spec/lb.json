@@ -15394,6 +15394,10 @@
             "Whether or not the load balancer has delete protection enabled.\n\nIf \"true\", the loadbalancer will be protected against deletion if configured to accept traffic.\n\nIf \"false\", the loadbalancer will not be protected against deletion.\n\nDelete protection will not be enabled unless a value of \"true\" is provided. Example: `true`"
           ],
           [
+            "--icmp-backend-set-names COMPLEX TYPE",
+            "The list of backend set names that determine whether the load balancer responds to ICMP echo (ping) requests. Ping requests are commonly used to verify that a network endpoint is reachable. The current API supports specifying at most one backend set name.\n\nIf this field is omitted, null, or empty, ICMP backend set monitoring is not configured, and the load balancer uses its default ping response behavior.\n\nIf this field contains a backend set name, the backend set must be included in the same create request and must be reachable through at least one listener's effective data path.\n\nThe effective data path includes a listener's default backend set, path route set, or routing policy.\n\nAfter the configuration is accepted, the Load Balancer service evaluates backend health at runtime to determine whether to respond to ping requests.\n\nExample: `[\"example_backend_set\"]`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--ip-mode [IPV4|IPV6]",
             "Whether the load balancer has an IPv4 or IPv6 IP address.\n\nIf \"IPV4\", the service assigns an IPv4 address and the load balancer supports IPv4 traffic.\n\nIf \"IPV6\", the service assigns an IPv6 address and the load balancer supports IPv6 traffic.\n\nExample: \"ipMode\":\"IPV6\""
           ],
@@ -15585,6 +15589,7 @@
         },
         "complexTypes": {
           "shape-details": "load_balancer:ShapeDetails",
+          "icmp-backend-set-names": "load_balancer:list[string]",
           "reserved-ips": "load_balancer:list[ReservedIP]",
           "listeners": "load_balancer:dict(str, ListenerDetails)",
           "hostnames": "load_balancer:dict(str, HostnameDetails)",
@@ -15677,6 +15682,14 @@
           "key": ["isDeleteProtectionEnabled"],
           "param": "is_delete_protection_enabled",
           "when": "is_delete_protection_enabled is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_load_balancer_details",
+          "key": ["icmpBackendSetNames"],
+          "transform": "parse_json_parameter",
+          "param": "icmp_backend_set_names",
+          "when": "icmp_backend_set_names is not None"
         },
         {
           "target": "body",
@@ -15919,6 +15932,24 @@
           "secondaryOpts": [],
           "type": "boolean",
           "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "icmp_backend_set_names",
+          "opts": ["--icmp-backend-set-names"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
           "required": false,
           "multiple": false,
           "nargs": 1,
@@ -16671,6 +16702,165 @@
           "kind": "option",
           "name": "if_match",
           "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "load-balancer get-icmp-config": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Gets the ICMP ping response configuration for the specified load balancer. \n[Command Reference](getIcmpConfig)",
+        "records": [
+          [
+            "--load-balancer-id TEXT",
+            "The [OCID] of the associated load balancer. [required]"
+          ],
+          [
+            "--if-none-match TEXT",
+            "The system returns the requested resource, with a 200 status, only if the resource has no ETag matching the one specified. If the condition fails for the GET and HEAD methods, the system returns the HTTP status code `304 (Not Modified)`.\n\nExample: `example-etag`"
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Gets the ICMP ping response configuration for the specified load balancer. \n[Command Reference](getIcmpConfig)",
+      "callback": "services.load_balancer.src.oci_cli_load_balancer.generated.loadbalancer_cli.get_icmp_config",
+      "jsonExamples": {
+        "full": {
+          "loadBalancerId": "string",
+          "ifNoneMatch": "string"
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "load_balancer.load_balancer",
+        "method": "get_icmp_config",
+        "http": "GET",
+        "path": "/loadBalancers/{loadBalancerId}/icmpConfig",
+        "positionalArgs": ["load_balancer_id"],
+        "pathParams": {
+          "loadBalancerId": "load_balancer_id"
+        },
+        "queryParams": {},
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          },
+          "if-none-match": {
+            "arg": "if_none_match"
+          }
+        },
+        "responseType": "IcmpConfig",
+        "paginated": false
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["load_balancer_id"],
+          "param": "load_balancer_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["if_none_match"],
+          "param": "if_none_match",
+          "when": "if_none_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "load_balancer_id",
+          "opts": ["--load-balancer-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "if_none_match",
+          "opts": ["--if-none-match"],
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
@@ -17575,6 +17765,300 @@
           "kind": "option",
           "name": "security_attributes",
           "opts": ["--security-attributes"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "if_match",
+          "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "force",
+          "opts": ["--force"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "isBoolFlag": true,
+          "default": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "wait_for_state",
+          "opts": ["--wait-for-state"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": true,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["ACCEPTED", "IN_PROGRESS", "FAILED", "SUCCEEDED"],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "max_wait_seconds",
+          "opts": ["--max-wait-seconds"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "wait_interval_seconds",
+          "opts": ["--wait-interval-seconds"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "load-balancer update-icmp-config": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Updates the backend set selection used to control whether the load balancer responds to ICMP echo (ping) requests. \n[Command Reference](updateIcmpConfig)",
+        "records": [
+          [
+            "--load-balancer-id TEXT",
+            "The [OCID] of the associated load balancer. [required]"
+          ],
+          [
+            "--icmp-backend-set-names COMPLEX TYPE",
+            "The list of backend set names that control whether the load balancer responds to ICMP echo (ping) requests. Ping requests are commonly used to verify that a network endpoint is reachable. The current API supports specifying at most one backend set name.\n\nA non-empty list configures or replaces the backend set used to control ping response behavior. The backend set must exist on the load balancer and be reachable through the effective data path of at least one listener. The effective data path includes a listener's default backend set, path route set, or routing policy.\n\nIf this field is omitted or null, the existing ICMP backend set configuration is preserved. Specify an empty list (`[]`) to clear the configuration. After the configuration is cleared, the load balancer uses its default ping response behavior.\n\nClearing the configuration does not require backend set existence or listener reachability validation.\n\nAfter the configuration is accepted, the Load Balancer service evaluates backend health at runtime to determine whether to respond to ping requests.\n\nExample: `[\"example_backend_set\"]`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
+            "--if-match TEXT",
+            "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the if-match parameter to the value of the ETag for the load balancer. This value can be obtained from a GET or POST response for any resource of that load balancer.\n\nFor example, the eTag returned by getListener can be specified as the ifMatch for updateRuleSets.\n\nThe resource is updated or deleted only if the ETag you provide matches the resource's current ETag value.\n\nExample: `example-etag`"
+          ],
+          ["--force", "Perform update without prompting for confirmation."],
+          [
+            "--wait-for-state [ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED]",
+            "This operation asynchronously creates, modifies or deletes a resource and uses a work request to track the progress of the operation. Specify this option to perform the action and then wait until the work request reaches a certain state. Multiple states can be specified, returning on the first state. For example, --wait-for-state ACCEPTED --wait-for-state SUCCEEDED would return on whichever lifecycle state is reached first. If timeout is reached, a return code of 2 is returned. For any other error, a return code of 1 is returned."
+          ],
+          [
+            "--max-wait-seconds INTEGER",
+            "The maximum time to wait for the work request to reach the state defined by --wait-for-state. Defaults to 1200 seconds."
+          ],
+          [
+            "--wait-interval-seconds INTEGER",
+            "Check every --wait-interval-seconds to see whether the work request has reached the state defined by --wait-for-state. Defaults to 30 seconds."
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Updates the backend set selection used to control whether the load balancer responds to ICMP echo (ping) requests. \n[Command Reference](updateIcmpConfig)",
+      "callback": "services.load_balancer.src.oci_cli_load_balancer.generated.loadbalancer_cli.update_icmp_config",
+      "jsonExamples": {
+        "full": {
+          "loadBalancerId": "string",
+          "ifMatch": "string",
+          "waitForState": ["ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED"],
+          "maxWaitSeconds": 0,
+          "waitIntervalSeconds": 0,
+          "icmpBackendSetNames": {
+            "__bociJsonRef": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604"
+          }
+        },
+        "params": {
+          "icmp-backend-set-names": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604"
+        }
+      },
+      "complexTypes": {
+        "icmp-backend-set-names": "load_balancer:list[string]"
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "load_balancer.load_balancer",
+        "method": "update_icmp_config",
+        "http": "PUT",
+        "path": "/loadBalancers/{loadBalancerId}/icmpConfig",
+        "positionalArgs": ["load_balancer_id", "update_icmp_config_details"],
+        "pathParams": {
+          "loadBalancerId": "load_balancer_id"
+        },
+        "queryParams": {},
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          },
+          "opc-retry-token": {
+            "arg": "opc_retry_token"
+          },
+          "if-match": {
+            "arg": "if_match"
+          }
+        },
+        "body": "update_icmp_config_details",
+        "paginated": false,
+        "updateConfirm": ["icmp_backend_set_names"]
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["load_balancer_id"],
+          "param": "load_balancer_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["if_match"],
+          "param": "if_match",
+          "when": "if_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_icmp_config_details",
+          "key": ["icmpBackendSetNames"],
+          "transform": "parse_json_parameter",
+          "param": "icmp_backend_set_names",
+          "when": "icmp_backend_set_names is not None"
+        }
+      ],
+      "otherOperations": ["get_work_request"],
+      "params": [
+        {
+          "kind": "option",
+          "name": "load_balancer_id",
+          "opts": ["--load-balancer-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "icmp_backend_set_names",
+          "opts": ["--icmp-backend-set-names"],
           "secondaryOpts": [],
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
@@ -26203,6 +26687,15 @@
         },
         "discriminator": "Rule"
       },
+      "IcmpConfig": {
+        "attributes": [
+          ["icmp_response_based_on", "str", "icmpResponseBasedOn"],
+          ["icmp_backend_set_names", "list[str]", "icmpBackendSetNames"]
+        ],
+        "enums": {
+          "icmp_response_based_on": ["VIP", "BACKEND_SET"]
+        }
+      },
       "IpAddress": {
         "attributes": [
           ["ip_address", "str", "ipAddress"],
@@ -26304,6 +26797,7 @@
           ["shape_details", "ShapeDetails", "shapeDetails"],
           ["is_private", "bool", "isPrivate"],
           ["is_delete_protection_enabled", "bool", "isDeleteProtectionEnabled"],
+          ["icmp_config", "IcmpConfig", "icmpConfig"],
           ["is_request_id_enabled", "bool", "isRequestIdEnabled"],
           ["request_id_header", "str", "requestIdHeader"],
           ["subnet_ids", "list[str]", "subnetIds"],

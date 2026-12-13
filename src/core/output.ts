@@ -13,6 +13,7 @@ import {
 } from "../lib/query.ts";
 import type { Rc } from "./rc.ts";
 import type { OperationSpec } from "./spec.ts";
+import { REFERENCE_SDK_VERSION, REFERENCE_VERSION } from "./version.ts";
 
 export type OutputOptions = {
   /** --query: a JMESPath expression or `query://<canned query name>`. */
@@ -222,7 +223,7 @@ export function formatServiceError(
     code,
     message,
     ...(targetService !== undefined ? { target_service: targetService } : {}),
-    client_version: "Oracle-PythonSDK/2.192.0, Oracle-PythonCLI/3.96.3",
+    client_version: `Oracle-PythonSDK/${REFERENCE_SDK_VERSION}, Oracle-PythonCLI/${REFERENCE_VERSION}`,
     logging_tips:
       "Please run the OCI CLI command using --debug flag to find more debug information.",
     "opc-request-id": response.headers.get("opc-request-id") || requestId || "",
@@ -604,7 +605,7 @@ function sortJson(value: unknown, asFloat = false): unknown {
   return value;
 }
 
-function applyEnum(
+export function applyEnum(
   name: string,
   fieldType: string,
   value: unknown,

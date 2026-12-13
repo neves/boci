@@ -292,6 +292,88 @@
           "callback": "oci_cli.cli_util.group_help_callback"
         }
       ]
+    },
+    "instance-pool-refresh": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS] COMMAND [ARGS]...",
+        "text": "An instance pool refresh is an asynchronous operation that replaces eligible instances in an instance pool with instances launched from the pool's target instance configuration.",
+        "records": [
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "aliasAware": true,
+        "parse": {
+          "interspersed": false,
+          "ignoreUnknown": false,
+          "allowExtra": true
+        }
+      },
+      "help": "An instance pool refresh is an asynchronous operation that replaces eligible instances in an instance pool with instances launched from the pool's target instance configuration.",
+      "params": [
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": false,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.group_help_callback"
+        }
+      ]
+    },
+    "instance-pool-refresh-collection": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS] COMMAND [ARGS]...",
+        "text": "A collection of instance pool refresh summaries.",
+        "records": [
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "aliasAware": true,
+        "parse": {
+          "interspersed": false,
+          "ignoreUnknown": false,
+          "allowExtra": true
+        }
+      },
+      "help": "A collection of instance pool refresh summaries.",
+      "params": [
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": false,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.group_help_callback"
+        }
+      ]
     }
   },
   "commands": {
@@ -5151,6 +5233,10 @@
             "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
           [
+            "--instance-maintenance-policy COMPLEX TYPE",
+            "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--wait-for-state [PROVISIONING|SCALING|STARTING|STOPPING|TERMINATING|STOPPED|TERMINATED|RUNNING]",
             "This operation creates, modifies or deletes a resource that has a defined lifecycle state. Specify this option to perform the action and then wait until the resource reaches a given lifecycle state. Multiple states can be specified, returning on the first state. For example, --wait-for-state PROVISIONING --wait-for-state RUNNING would return on whichever lifecycle state is reached first. If timeout is reached, a return code of 2 is returned. For any other error, a return code of 1 is returned."
           ],
@@ -5209,6 +5295,9 @@
           },
           "lifecycleManagement": {
             "__bociJsonRef": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab"
+          },
+          "instanceMaintenancePolicy": {
+            "__bociJsonRef": "c5eadca64ddf164f1a7347d8b9d813289605b3317b936341a84a5fd74c03f663"
           }
         },
         "params": {
@@ -5217,7 +5306,8 @@
           "placement-configurations": "632c058ac0d92ca60182f25757933b0a728512993439278a3337f6fd485dd7e0",
           "load-balancers": "78a32171cb9214efe0c911f85c6a420416b563e5d98415e97ae6651e66145e7f",
           "override-policy": "7dc9b16ed913622365d295f38ec4cae69d27354f7ba4540f1a8077cf04684ecf",
-          "lifecycle-management": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab"
+          "lifecycle-management": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab",
+          "instance-maintenance-policy": "c5eadca64ddf164f1a7347d8b9d813289605b3317b936341a84a5fd74c03f663"
         }
       },
       "complexTypes": {
@@ -5226,7 +5316,8 @@
         "placement-configurations": "core:list[CreateInstancePoolPlacementConfigurationDetails]",
         "load-balancers": "core:list[AttachLoadBalancerDetails]",
         "override-policy": "core:InstancePoolLaunchOverridePolicy",
-        "lifecycle-management": "core:InstancePoolLifecycleManagementDetails"
+        "lifecycle-management": "core:InstancePoolLifecycleManagementDetails",
+        "instance-maintenance-policy": "core:InstancePoolMaintenancePolicyDetails"
       },
       "kind": "generated",
       "operation": {
@@ -5339,6 +5430,14 @@
           "transform": "parse_json_parameter",
           "param": "lifecycle_management",
           "when": "lifecycle_management is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_instance_pool_details",
+          "key": ["instanceMaintenancePolicy"],
+          "transform": "parse_json_parameter",
+          "param": "instance_maintenance_policy",
+          "when": "instance_maintenance_policy is not None"
         }
       ],
       "otherOperations": ["get_instance_pool"],
@@ -5545,6 +5644,24 @@
           "kind": "option",
           "name": "lifecycle_management",
           "opts": ["--lifecycle-management"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "instance_maintenance_policy",
+          "opts": ["--instance-maintenance-policy"],
           "secondaryOpts": [],
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
@@ -9139,6 +9256,10 @@
             "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
           [
+            "--instance-maintenance-policy COMPLEX TYPE",
+            "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--if-match TEXT",
             "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the `if-match` parameter to the value of the etag from a previous GET or POST response for that resource. The resource will be updated or deleted only if the etag you provide matches the resource's current etag value."
           ],
@@ -9200,6 +9321,9 @@
           },
           "lifecycleManagement": {
             "__bociJsonRef": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab"
+          },
+          "instanceMaintenancePolicy": {
+            "__bociJsonRef": "c5eadca64ddf164f1a7347d8b9d813289605b3317b936341a84a5fd74c03f663"
           }
         },
         "params": {
@@ -9207,7 +9331,8 @@
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "placement-configurations": "81b01a3ad204e8ada27a282dd8859085f14b66b7460862653e59ca1d70ef4962",
           "override-policy": "7dc9b16ed913622365d295f38ec4cae69d27354f7ba4540f1a8077cf04684ecf",
-          "lifecycle-management": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab"
+          "lifecycle-management": "5e3fc66cb383ecd02afb04a296328b6f325e609421ed123c0c12aeaeb97a55ab",
+          "instance-maintenance-policy": "c5eadca64ddf164f1a7347d8b9d813289605b3317b936341a84a5fd74c03f663"
         }
       },
       "complexTypes": {
@@ -9215,7 +9340,8 @@
         "freeform-tags": "core:dict(str, string)",
         "placement-configurations": "core:list[UpdateInstancePoolPlacementConfigurationDetails]",
         "override-policy": "core:InstancePoolLaunchOverridePolicy",
-        "lifecycle-management": "core:InstancePoolLifecycleManagementDetails"
+        "lifecycle-management": "core:InstancePoolLifecycleManagementDetails",
+        "instance-maintenance-policy": "core:InstancePoolMaintenancePolicyDetails"
       },
       "kind": "generated",
       "operation": {
@@ -9250,7 +9376,8 @@
           "freeform_tags",
           "placement_configurations",
           "override_policy",
-          "lifecycle_management"
+          "lifecycle_management",
+          "instance_maintenance_policy"
         ],
         "lifecycleGetter": "get_instance_pool"
       },
@@ -9340,6 +9467,14 @@
           "transform": "parse_json_parameter",
           "param": "lifecycle_management",
           "when": "lifecycle_management is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_instance_pool_details",
+          "key": ["instanceMaintenancePolicy"],
+          "transform": "parse_json_parameter",
+          "param": "instance_maintenance_policy",
+          "when": "instance_maintenance_policy is not None"
         }
       ],
       "otherOperations": ["get_instance_pool"],
@@ -9528,6 +9663,24 @@
           "kind": "option",
           "name": "lifecycle_management",
           "opts": ["--lifecycle-management"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "instance_maintenance_policy",
+          "opts": ["--instance-maintenance-policy"],
           "secondaryOpts": [],
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
@@ -9937,6 +10090,10 @@
             "Whether to permanently terminate (delete) the instance and its attached boot volume when detaching it from the instance pool. Default is `false`."
           ],
           [
+            "--detach-mode [STANDARD|RECOVERY]",
+            "The detach mode. `STANDARD` preserves the existing detach behavior. `RECOVERY` permits recovery detach for an enabled tenancy and an eligible non-running pool instance. Default is `STANDARD`."
+          ],
+          [
             "--wait-for-state [ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED]",
             "This operation asynchronously creates, modifies or deletes a resource and uses a work request to track the progress of the operation. Specify this option to perform the action and then wait until the work request reaches a certain state. Multiple states can be specified, returning on the first state. For example, --wait-for-state ACCEPTED --wait-for-state SUCCEEDED would return on whichever lifecycle state is reached first. If timeout is reached, a return code of 2 is returned. For any other error, a return code of 1 is returned."
           ],
@@ -9971,6 +10128,7 @@
           "instanceId": "string",
           "isDecrementSize": true,
           "isAutoTerminate": true,
+          "detachMode": "STANDARD|RECOVERY",
           "waitForState": ["ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED"],
           "maxWaitSeconds": 0,
           "waitIntervalSeconds": 0
@@ -10031,6 +10189,13 @@
           "key": ["isAutoTerminate"],
           "param": "is_auto_terminate",
           "when": "is_auto_terminate is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "detach_instance_pool_instance_details",
+          "key": ["detachMode"],
+          "param": "detach_mode",
+          "when": "detach_mode is not None"
         }
       ],
       "params": [
@@ -10103,6 +10268,26 @@
           "hidden": false,
           "expose": true,
           "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "detach_mode",
+          "opts": ["--detach-mode"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["STANDARD", "RECOVERY"],
+          "caseSensitive": true,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -10448,6 +10633,1064 @@
           "type": "text",
           "typeClass": "click.types.StringParamType",
           "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "instance-pool-refresh cancel": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Cancels the specified instance pool refresh. Cancellation stops new batch planning and new launch submissions. Submitted launch and terminate operations continue until they settle. \n[Command Reference](cancelInstancePoolRefresh)",
+        "records": [
+          [
+            "--instance-pool-id TEXT",
+            "The [OCID] of the instance pool. [required]"
+          ],
+          [
+            "--refresh-id TEXT",
+            "The [OCID] of the instance pool refresh. [required]"
+          ],
+          [
+            "--if-match TEXT",
+            "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the `if-match` parameter to the value of the etag from a previous GET or POST response for that resource. The resource will be updated or deleted only if the etag you provide matches the resource's current etag value."
+          ],
+          [
+            "--wait-for-state [ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED]",
+            "This operation asynchronously creates, modifies or deletes a resource and uses a work request to track the progress of the operation. Specify this option to perform the action and then wait until the work request reaches a certain state. Multiple states can be specified, returning on the first state. For example, --wait-for-state ACCEPTED --wait-for-state SUCCEEDED would return on whichever lifecycle state is reached first. If timeout is reached, a return code of 2 is returned. For any other error, a return code of 1 is returned."
+          ],
+          [
+            "--max-wait-seconds INTEGER",
+            "The maximum time to wait for the work request to reach the state defined by --wait-for-state. Defaults to 1200 seconds."
+          ],
+          [
+            "--wait-interval-seconds INTEGER",
+            "Check every --wait-interval-seconds to see whether the work request has reached the state defined by --wait-for-state. Defaults to 30 seconds."
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Cancels the specified instance pool refresh. Cancellation stops new batch planning and new launch submissions. Submitted launch and terminate operations continue until they settle. \n[Command Reference](cancelInstancePoolRefresh)",
+      "callback": "services.core.src.oci_cli_compute_management.generated.computemanagement_cli.cancel_instance_pool_refresh",
+      "jsonExamples": {
+        "full": {
+          "instancePoolId": "string",
+          "refreshId": "string",
+          "ifMatch": "string",
+          "waitForState": ["ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED"],
+          "maxWaitSeconds": 0,
+          "waitIntervalSeconds": 0
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "core.compute_management",
+        "method": "cancel_instance_pool_refresh",
+        "http": "POST",
+        "path": "/instancePools/{instancePoolId}/refreshes/{refreshId}/actions/cancel",
+        "positionalArgs": [
+          "instance_pool_id",
+          "refresh_id",
+          "cancel_instance_pool_refresh_details"
+        ],
+        "pathParams": {
+          "instancePoolId": "instance_pool_id",
+          "refreshId": "refresh_id"
+        },
+        "queryParams": {},
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          },
+          "opc-retry-token": {
+            "arg": "opc_retry_token"
+          },
+          "if-match": {
+            "arg": "if_match"
+          }
+        },
+        "body": "cancel_instance_pool_refresh_details",
+        "paginated": false,
+        "workRequestClient": "work_requests.work_request"
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["instance_pool_id"],
+          "param": "instance_pool_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["refresh_id"],
+          "param": "refresh_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["if_match"],
+          "param": "if_match",
+          "when": "if_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "instance_pool_id",
+          "opts": ["--instance-pool-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "refresh_id",
+          "opts": ["--refresh-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "if_match",
+          "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "wait_for_state",
+          "opts": ["--wait-for-state"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": true,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["ACCEPTED", "IN_PROGRESS", "FAILED", "SUCCEEDED"],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "max_wait_seconds",
+          "opts": ["--max-wait-seconds"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "wait_interval_seconds",
+          "opts": ["--wait-interval-seconds"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "instance-pool-refresh get": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Gets the specified instance pool refresh. \n[Command Reference](getInstancePoolRefresh)",
+        "records": [
+          [
+            "--instance-pool-id TEXT",
+            "The [OCID] of the instance pool. [required]"
+          ],
+          [
+            "--refresh-id TEXT",
+            "The [OCID] of the instance pool refresh. [required]"
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Gets the specified instance pool refresh. \n[Command Reference](getInstancePoolRefresh)",
+      "callback": "services.core.src.oci_cli_compute_management.generated.computemanagement_cli.get_instance_pool_refresh",
+      "jsonExamples": {
+        "full": {
+          "instancePoolId": "string",
+          "refreshId": "string"
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "core.compute_management",
+        "method": "get_instance_pool_refresh",
+        "http": "GET",
+        "path": "/instancePools/{instancePoolId}/refreshes/{refreshId}",
+        "positionalArgs": ["instance_pool_id", "refresh_id"],
+        "pathParams": {
+          "instancePoolId": "instance_pool_id",
+          "refreshId": "refresh_id"
+        },
+        "queryParams": {},
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          }
+        },
+        "responseType": "InstancePoolRefresh",
+        "paginated": false
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["instance_pool_id"],
+          "param": "instance_pool_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["refresh_id"],
+          "param": "refresh_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "instance_pool_id",
+          "opts": ["--instance-pool-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "refresh_id",
+          "opts": ["--refresh-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "instance-pool-refresh refresh-instance-pool": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Starts an instance refresh for the specified instance pool. \n[Command Reference](refreshInstancePool)",
+        "records": [
+          [
+            "--instance-pool-id TEXT",
+            "The [OCID] of the instance pool. [required]"
+          ],
+          [
+            "--max-healthy-percent INTEGER",
+            "The maximum percentage of healthy instances that can be in the pool during the refresh. The service uses this value to calculate launch-before-terminate surge capacity. [required]"
+          ],
+          [
+            "--warmup-seconds INTEGER",
+            "The number of seconds to wait after replacement instances are running and startup lifecycle actions are complete before terminating old instances in the batch. [required]"
+          ],
+          [
+            "--is-full-refresh BOOLEAN",
+            "Whether to refresh all eligible instances that existed when the refresh started, even if they were launched from the target instance configuration. [required]"
+          ],
+          [
+            "--if-match TEXT",
+            "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the `if-match` parameter to the value of the etag from a previous GET or POST response for that resource. The resource will be updated or deleted only if the etag you provide matches the resource's current etag value."
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Starts an instance refresh for the specified instance pool. \n[Command Reference](refreshInstancePool)",
+      "callback": "services.core.src.oci_cli_compute_management.generated.computemanagement_cli.refresh_instance_pool",
+      "jsonExamples": {
+        "full": {
+          "instancePoolId": "string",
+          "maxHealthyPercent": 0,
+          "warmupSeconds": 0,
+          "isFullRefresh": true,
+          "ifMatch": "string"
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "core.compute_management",
+        "method": "refresh_instance_pool",
+        "http": "POST",
+        "path": "/instancePools/{instancePoolId}/actions/refresh",
+        "positionalArgs": ["instance_pool_id", "refresh_instance_pool_details"],
+        "pathParams": {
+          "instancePoolId": "instance_pool_id"
+        },
+        "queryParams": {},
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          },
+          "opc-retry-token": {
+            "arg": "opc_retry_token"
+          },
+          "if-match": {
+            "arg": "if_match"
+          }
+        },
+        "body": "refresh_instance_pool_details",
+        "responseType": "InstancePoolRefresh",
+        "paginated": false
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["instance_pool_id"],
+          "param": "instance_pool_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["if_match"],
+          "param": "if_match",
+          "when": "if_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        },
+        {
+          "target": "body",
+          "bodyArg": "refresh_instance_pool_details",
+          "key": ["maxHealthyPercent"],
+          "param": "max_healthy_percent"
+        },
+        {
+          "target": "body",
+          "bodyArg": "refresh_instance_pool_details",
+          "key": ["warmupSeconds"],
+          "param": "warmup_seconds"
+        },
+        {
+          "target": "body",
+          "bodyArg": "refresh_instance_pool_details",
+          "key": ["isFullRefresh"],
+          "param": "is_full_refresh"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "instance_pool_id",
+          "opts": ["--instance-pool-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "max_healthy_percent",
+          "opts": ["--max-healthy-percent"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "warmup_seconds",
+          "opts": ["--warmup-seconds"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "is_full_refresh",
+          "opts": ["--is-full-refresh"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "if_match",
+          "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "instance-pool-refresh-collection list-instance-pool-refreshes": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Lists the instance pool refreshes for the specified instance pool. \n[Command Reference](listInstancePoolRefreshes)",
+        "records": [
+          [
+            "-c, --compartment-id TEXT",
+            "The [OCID] of the compartment. [required]"
+          ],
+          [
+            "--instance-pool-id TEXT",
+            "The [OCID] of the instance pool. [required]"
+          ],
+          [
+            "--limit INTEGER",
+            "For list pagination. The maximum number of results per page, or items to return in a paginated \"List\" call. For important details about how pagination works, see [List Pagination].\n\nExample: `50`"
+          ],
+          [
+            "--page TEXT",
+            "For list pagination. The value of the `opc-next-page` response header from the previous \"List\" call. For important details about how pagination works, see [List Pagination]."
+          ],
+          [
+            "--sort-by [TIMECREATED|DISPLAYNAME]",
+            "The field to sort by. You can provide one sort order (`sortOrder`). Default order for TIMECREATED is descending. Default order for DISPLAYNAME is ascending. The DISPLAYNAME sort order is case sensitive.\n\n**Note:** In general, some \"List\" operations (for example, `ListInstances`) let you optionally filter by availability domain if the scope of the resource type is within a single availability domain. If you call one of these \"List\" operations without specifying an availability domain, the resources are grouped by availability domain, then sorted."
+          ],
+          [
+            "--sort-order [ASC|DESC]",
+            "The sort order to use, either ascending (`ASC`) or descending (`DESC`). The DISPLAYNAME sort order is case sensitive."
+          ],
+          [
+            "--lifecycle-state [ACCEPTED|IN_PROGRESS|SUCCEEDED|FAILED|CANCELING|CANCELED]",
+            "A filter to only return refreshes that match the given lifecycle state. The state value is case-insensitive."
+          ],
+          [
+            "--all",
+            "Fetches all pages of results. If you provide this option, then you cannot provide the --limit option."
+          ],
+          [
+            "--page-size INTEGER",
+            "When fetching results, the number of results to fetch per call. Only valid when used with --all or --limit, and ignored otherwise."
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Lists the instance pool refreshes for the specified instance pool. \n[Command Reference](listInstancePoolRefreshes)",
+      "callback": "services.core.src.oci_cli_compute_management.generated.computemanagement_cli.list_instance_pool_refreshes",
+      "jsonExamples": {
+        "full": {
+          "compartmentId": "string",
+          "instancePoolId": "string",
+          "limit": 0,
+          "page": "string",
+          "sortBy": "TIMECREATED|DISPLAYNAME",
+          "sortOrder": "ASC|DESC",
+          "lifecycleState": "ACCEPTED|IN_PROGRESS|SUCCEEDED|FAILED|CANCELING|CANCELED",
+          "pageSize": 0
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "core.compute_management",
+        "method": "list_instance_pool_refreshes",
+        "http": "GET",
+        "path": "/instancePools/{instancePoolId}/refreshes",
+        "positionalArgs": ["compartment_id", "instance_pool_id"],
+        "pathParams": {
+          "instancePoolId": "instance_pool_id"
+        },
+        "queryParams": {
+          "compartmentId": {
+            "arg": "compartment_id"
+          },
+          "limit": {
+            "arg": "limit"
+          },
+          "page": {
+            "arg": "page"
+          },
+          "sortBy": {
+            "arg": "sort_by"
+          },
+          "sortOrder": {
+            "arg": "sort_order"
+          },
+          "lifecycleState": {
+            "arg": "lifecycle_state"
+          }
+        },
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          }
+        },
+        "responseType": "InstancePoolRefreshCollection",
+        "paginated": true
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["compartment_id"],
+          "param": "compartment_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["instance_pool_id"],
+          "param": "instance_pool_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["limit"],
+          "param": "limit",
+          "when": "limit is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["page"],
+          "param": "page",
+          "when": "page is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["sort_by"],
+          "param": "sort_by",
+          "when": "sort_by is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["sort_order"],
+          "param": "sort_order",
+          "when": "sort_order is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["lifecycle_state"],
+          "param": "lifecycle_state",
+          "when": "lifecycle_state is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["limit"],
+          "param": "page_size",
+          "when": "all_pages and page_size"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "compartment_id",
+          "opts": ["--compartment-id", "-c"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "instance_pool_id",
+          "opts": ["--instance-pool-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "limit",
+          "opts": ["--limit"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "page",
+          "opts": ["--page"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "sort_by",
+          "opts": ["--sort-by"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["TIMECREATED", "DISPLAYNAME"],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "sort_order",
+          "opts": ["--sort-order"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["ASC", "DESC"],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "lifecycle_state",
+          "opts": ["--lifecycle-state"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": [
+            "ACCEPTED",
+            "IN_PROGRESS",
+            "SUCCEEDED",
+            "FAILED",
+            "CANCELING",
+            "CANCELED"
+          ],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "all_pages",
+          "opts": ["--all"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "isBoolFlag": true,
+          "default": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "page_size",
+          "opts": ["--page-size"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
           "multiple": false,
           "nargs": 1,
           "isFlag": false,
@@ -13004,6 +14247,12 @@
         }
       }
     },
+    "c5eadca64ddf164f1a7347d8b9d813289605b3317b936341a84a5fd74c03f663": {
+      "launchBeforeTerminating": {
+        "isFullRefresh": true,
+        "maxHealthyPercent": 0
+      }
+    },
     "81b01a3ad204e8ada27a282dd8859085f14b66b7460862653e59ca1d70ef4962": [
       {
         "availabilityDomain": "string",
@@ -14690,6 +15939,11 @@
             "InstancePoolLifecycleManagementDetails",
             "lifecycleManagement"
           ],
+          [
+            "instance_maintenance_policy",
+            "InstancePoolMaintenancePolicyDetails",
+            "instanceMaintenancePolicy"
+          ],
           ["current_size", "int", "currentSize"]
         ],
         "enums": {
@@ -14746,6 +16000,12 @@
         "enums": {
           "backend_health_status": ["OK", "WARNING", "CRITICAL", "UNKNOWN"]
         }
+      },
+      "InstancePoolLaunchBeforeTerminatingDetails": {
+        "attributes": [
+          ["max_healthy_percent", "int", "maxHealthyPercent"],
+          ["is_full_refresh", "bool", "isFullRefresh"]
+        ]
       },
       "InstancePoolLaunchOverrideDetails": {
         "attributes": [
@@ -14838,6 +16098,15 @@
           "lifecycle_state": ["ATTACHING", "ATTACHED", "DETACHING", "DETACHED"]
         }
       },
+      "InstancePoolMaintenancePolicyDetails": {
+        "attributes": [
+          [
+            "launch_before_terminating",
+            "InstancePoolLaunchBeforeTerminatingDetails",
+            "launchBeforeTerminating"
+          ]
+        ]
+      },
       "InstancePoolPlacementConfiguration": {
         "attributes": [
           ["availability_domain", "str", "availabilityDomain"],
@@ -14911,6 +16180,67 @@
           ]
         }
       },
+      "InstancePoolRefresh": {
+        "attributes": [
+          ["id", "str", "id"],
+          ["compartment_id", "str", "compartmentId"],
+          ["system_tags", "dict(str, dict(str, object))", "systemTags"],
+          ["instance_pool_id", "str", "instancePoolId"],
+          ["lifecycle_state", "str", "lifecycleState"],
+          [
+            "target_instance_configuration_id",
+            "str",
+            "targetInstanceConfigurationId"
+          ],
+          ["max_healthy_percent", "int", "maxHealthyPercent"],
+          ["warmup_seconds", "int", "warmupSeconds"],
+          ["is_full_refresh", "bool", "isFullRefresh"],
+          ["refresh_batch_size", "int", "refreshBatchSize"],
+          ["total_member_count", "int", "totalMemberCount"],
+          ["remaining_member_count", "int", "remainingMemberCount"],
+          ["percent_complete", "int", "percentComplete"],
+          ["skipped_member_count", "int", "skippedMemberCount"],
+          ["time_created", "datetime", "timeCreated"],
+          ["time_completed", "datetime", "timeCompleted"]
+        ],
+        "enums": {
+          "lifecycle_state": [
+            "ACCEPTED",
+            "IN_PROGRESS",
+            "SUCCEEDED",
+            "FAILED",
+            "CANCELING",
+            "CANCELED"
+          ]
+        }
+      },
+      "InstancePoolRefreshCollection": {
+        "attributes": [["items", "list[InstancePoolRefreshSummary]", "items"]]
+      },
+      "InstancePoolRefreshSummary": {
+        "attributes": [
+          ["id", "str", "id"],
+          ["compartment_id", "str", "compartmentId"],
+          ["instance_pool_id", "str", "instancePoolId"],
+          ["lifecycle_state", "str", "lifecycleState"],
+          [
+            "target_instance_configuration_id",
+            "str",
+            "targetInstanceConfigurationId"
+          ],
+          ["max_healthy_percent", "int", "maxHealthyPercent"],
+          ["warmup_seconds", "int", "warmupSeconds"],
+          ["total_member_count", "int", "totalMemberCount"],
+          ["remaining_member_count", "int", "remainingMemberCount"],
+          ["percent_complete", "int", "percentComplete"],
+          ["skipped_member_count", "int", "skippedMemberCount"],
+          ["time_created", "datetime", "timeCreated"],
+          ["time_completed", "datetime", "timeCompleted"],
+          ["system_tags", "dict(str, dict(str, object))", "systemTags"],
+          ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
+          ["freeform_tags", "dict(str, str)", "freeformTags"]
+        ]
+      },
       "InstancePoolSummary": {
         "attributes": [
           ["id", "str", "id"],
@@ -14924,6 +16254,11 @@
             "override_policy",
             "InstancePoolLaunchOverridePolicy",
             "overridePolicy"
+          ],
+          [
+            "instance_maintenance_policy",
+            "InstancePoolMaintenancePolicyDetails",
+            "instanceMaintenancePolicy"
           ],
           ["size", "int", "size"],
           ["time_created", "datetime", "timeCreated"],

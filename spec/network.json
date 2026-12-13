@@ -36489,7 +36489,7 @@
             "__bociJsonNumber": "0.0"
           },
           "overlappingVcnsOnly": true,
-          "resourceTypeList": "Resource",
+          "resourceTypeList": ["Resource"],
           "searchKeyword": "string",
           "sortBy": "DISPLAYNAME|UTILIZATION|DNS_HOSTNAME|REGION",
           "sortOrder": "ASC|DESC",
@@ -36750,7 +36750,7 @@
           "type": "choice",
           "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
           "required": false,
-          "multiple": false,
+          "multiple": true,
           "nargs": 1,
           "isFlag": false,
           "count": false,
@@ -71208,7 +71208,9 @@
           "compartmentId": "string",
           "type": "PUBLIC|PRIVATE",
           "bandwidthShapeName": "string",
-          "routingPolicy": "ORACLE_SERVICE_NETWORK|REGIONAL|MARKET_LEVEL|GLOBAL",
+          "routingPolicy": [
+            "ORACLE_SERVICE_NETWORK|REGIONAL|MARKET_LEVEL|GLOBAL"
+          ],
           "bgpAdminState": "ENABLED|DISABLED",
           "isBfdEnabled": true,
           "isTransportMode": true,
@@ -71534,7 +71536,7 @@
           "type": "choice",
           "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
           "required": false,
-          "multiple": false,
+          "multiple": true,
           "nargs": 1,
           "isFlag": false,
           "count": false,
@@ -72853,7 +72855,9 @@
         "full": {
           "virtualCircuitId": "string",
           "bandwidthShapeName": "string",
-          "routingPolicy": "ORACLE_SERVICE_NETWORK|REGIONAL|MARKET_LEVEL|GLOBAL",
+          "routingPolicy": [
+            "ORACLE_SERVICE_NETWORK|REGIONAL|MARKET_LEVEL|GLOBAL"
+          ],
           "bgpAdminState": "ENABLED|DISABLED",
           "isBfdEnabled": true,
           "isTransportMode": true,
@@ -73129,7 +73133,7 @@
           "type": "choice",
           "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
           "required": false,
-          "multiple": false,
+          "multiple": true,
           "nargs": 1,
           "isFlag": false,
           "count": false,
@@ -76426,6 +76430,7 @@
             "cidr_prefix_length",
             ["call", "pop", ["var", "kwargs"], "cidr_prefix_length"]
           ],
+          ["let", "hostname", ["call", "pop", ["var", "kwargs"], "hostname"]],
           ["checkNoExtraKwargs", "assign_ipv6"],
           [
             "let",
@@ -76623,6 +76628,19 @@
                 ["var", "assign_ip_request_body"],
                 "freeformTags",
                 ["fn", "parse", "freeform_tags", ["var", "freeform_tags"]]
+              ]
+            ],
+            []
+          ],
+          [
+            "if",
+            ["cmp", "isnot", ["var", "hostname"], null],
+            [
+              [
+                "set",
+                ["var", "assign_ip_request_body"],
+                "hostname",
+                ["var", "hostname"]
               ]
             ],
             []

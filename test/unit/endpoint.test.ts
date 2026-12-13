@@ -13,7 +13,7 @@ type Case = {
   dualStack: boolean;
   stored?: string;
   resolved?: string;
-  error?: { type: string };
+  error?: { type: string; message: string };
 };
 const root = `${import.meta.dir}/../..`;
 const cases = (await Bun.file(
@@ -49,7 +49,9 @@ test("endpoints match the SDK for every client, region form and flag combination
     };
     if (c.error) {
       expect(() => resolveEndpoint(client, index.regions, opts)).toThrow(
-        MissingEndpointForNonRegionalServiceClient,
+        c.error.type === "ValueError"
+          ? c.error.message
+          : MissingEndpointForNonRegionalServiceClient,
       );
       continue;
     }

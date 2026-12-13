@@ -10,7 +10,8 @@ export function resolveBociVersion(
 }
 
 /** The Reference CLI version boci matches; `--version` prints it (drop-in for scripts). */
-export const REFERENCE_VERSION = "3.96.3";
+export const REFERENCE_VERSION = "3.98.0";
+export const REFERENCE_SDK_VERSION = "2.194.0";
 
 /** boci's own package/release version (used by `boci update`). */
 export const BOCI_VERSION: string = resolveBociVersion(

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { REFERENCE_VERSION } from "../../src/core/version.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { RECORDINGS_DIR, recordLive, scrub } from "../harness/record.ts";
@@ -99,7 +100,12 @@ test.skipIf(!Bun.env.BOCI_LIVE)(
       expect(run.exitCode).toBe(0);
       const text = scrub(
         JSON.stringify(
-          { id, argv, referenceVersion: "3.96.3", exchanges: run.exchanges },
+          {
+            id,
+            argv,
+            referenceVersion: REFERENCE_VERSION,
+            exchanges: run.exchanges,
+          },
           null,
           2,
         ),

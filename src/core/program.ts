@@ -20,7 +20,7 @@ import {
 } from "./convert.ts";
 import type { RegionsSpec } from "./endpoint.ts";
 import type { OperationResult } from "./operation.ts";
-import { ModelDeserializationError, renderModel } from "./output.ts";
+import { applyEnum, ModelDeserializationError, renderModel } from "./output.ts";
 import { expandVars } from "./rc.ts";
 import { kwarg, truthy } from "./checks.ts";
 
@@ -698,6 +698,17 @@ export class ProgramModel {
   }
 
   setAttr(attr: string, value: unknown): void {
+    const allowed = this.model?.strictEnums?.[attr];
+    if (allowed) {
+      const type = this.model?.attributes.find(([name]) => name === attr)?.[1];
+      try {
+        value = applyEnum(attr, type ?? "str", value, allowed, true);
+      } catch (e) {
+        if (e instanceof ModelDeserializationError)
+          throw new ProgramRaise(e.pythonType, e.message);
+        throw e;
+      }
+    }
     this.attrs[attr] = value;
   }
 

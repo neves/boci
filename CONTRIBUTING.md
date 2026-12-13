@@ -4,7 +4,7 @@ Thank you for helping make `boci` a faithful, fast drop-in replacement for the O
 
 ## Ground Rules
 
-- **Reference CLI:** `oci-cli==3.96.3` on Python 3.12 (`uv tool install --python 3.12 oci-cli==3.96.3`). Its behavior defines correct—never "improve" on it.
+- **Reference CLI:** `oci-cli==3.98.0` on Python 3.12 (`uv tool install --python 3.12 oci-cli==3.98.0`). Its behavior defines correct—never "improve" on it.
 - **No extra runtime dependencies:** Only `jmespath` is used at runtime. No OCI SDK.
 - **Vocabulary & ADRs:** Check [`GLOSSARY.md`](GLOSSARY.md) and [`docs/adr/`](docs/adr/) before changing core behavior.
 

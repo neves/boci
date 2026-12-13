@@ -1,14 +1,26 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const output = await mkdtemp(join(tmpdir(), "boci-cases-"));
+afterAll(() => rm(output, { recursive: true, force: true }));
+const options = {
+  cwd: `${import.meta.dir}/../..`,
+  env: { ...Bun.env, BOCI_CASES_OUTPUT: output },
+  stdout: "pipe",
+  stderr: "pipe",
+} as const;
 
 describe("parity case generator", () => {
   test("generates the Tier A tracer bullet request case with renamed options", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "apm-traces"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-get-apm-traces.json`,
+      `${output}/generated-get-apm-traces.json`,
     ).json()) as { key: string; argv: string[]; requestOnly: boolean }[];
     const span = cases.find((c) => c.key === "apm-traces trace span get");
     expect(span?.requestOnly).toBe(true);
@@ -25,14 +37,14 @@ describe("parity case generator", () => {
         "--method",
         "GET,HEAD,DELETE",
       ],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const gets = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-get-data-safe.json`,
+      `${output}/generated-get-data-safe.json`,
     ).json()) as { key: string; requestOnly?: boolean }[];
     const deletes = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-bodyless-data-safe.json`,
+      `${output}/generated-bodyless-data-safe.json`,
     ).json()) as { key: string; requestOnly?: boolean; stdin?: string }[];
     expect(
       gets.find((c) => c.key === "data-safe private-endpoint get")?.requestOnly,
@@ -45,11 +57,11 @@ describe("parity case generator", () => {
   test("generates Tier A write cases", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "data-safe"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-data-safe.json`,
+      `${output}/generated-request-data-safe.json`,
     ).json()) as { key: string }[];
     expect(
       cases.some((c) => c.key === "data-safe registration-policy create"),
@@ -59,11 +71,11 @@ describe("parity case generator", () => {
   test("generates request cases for bodyless POST actions", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "data-safe"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-data-safe.json`,
+      `${output}/generated-request-data-safe.json`,
     ).json()) as { key: string; argv: string[]; requestOnly: boolean }[];
     const stop = cases.find((c) => c.key === "data-safe audit-trail stop");
     expect(stop).toBeDefined();
@@ -74,11 +86,11 @@ describe("parity case generator", () => {
   test("generates file input for direct body parameters", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "data-science"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-data-science.json`,
+      `${output}/generated-request-data-science.json`,
     ).json()) as { key: string; argv: string[] }[];
     const upload = cases.find(
       (c) =>
@@ -91,11 +103,11 @@ describe("parity case generator", () => {
   test("generates bodyless requests when an SDK body argument has no CLI option", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "batch"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-batch.json`,
+      `${output}/generated-request-batch.json`,
     ).json()) as { key: string; argv: string[] }[];
     const start = cases.find((c) => c.key === "batch batch-context start");
     expect(start).toBeDefined();
@@ -115,11 +127,11 @@ describe("parity case generator", () => {
         "--method",
         "HEAD,DELETE",
       ],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-bodyless-compute.json`,
+      `${output}/generated-bodyless-compute.json`,
     ).json()) as {
       id: string;
       key: string;
@@ -144,11 +156,11 @@ describe("parity case generator", () => {
   test("generates simple body flags for write operations", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "compute"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-compute.json`,
+      `${output}/generated-request-compute.json`,
     ).json()) as { key: string; argv: string[]; requestOnly: boolean }[];
     const cluster = cases.find(
       (c) => c.key === "compute compute-cluster create",
@@ -162,11 +174,11 @@ describe("parity case generator", () => {
   test("generates complex-only body flags for write operations", async () => {
     const result = Bun.spawnSync(
       ["bun", "scripts/generate-cases.ts", "--service", "compute"],
-      { cwd: `${import.meta.dir}/../..`, stdout: "pipe", stderr: "pipe" },
+      options,
     );
     expect(result.exitCode).toBe(0);
     const cases = (await Bun.file(
-      `${import.meta.dir}/../parity/cases/generated-request-compute.json`,
+      `${output}/generated-request-compute.json`,
     ).json()) as { key: string; argv: string[]; requestOnly: boolean }[];
     const iccUpdate = cases.find(
       (c) => c.key === "compute instance-console-connection update",

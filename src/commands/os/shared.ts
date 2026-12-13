@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { extname, resolve } from "node:path";
 import { writeAllBytes } from "../../utils/byte-writer.ts";
+import { REFERENCE_SDK_VERSION } from "../../core/version.ts";
 import { normalizePosixPath } from "../../utils/posixPath.ts";
 import { type OutputFileHandle } from "../../core/click-file.ts";
 import { Exit, type Invocation } from "../../lib/io.ts";
@@ -358,8 +359,7 @@ export function usageError(io: Invocation, message: string): never {
 export const STREAMING_DEFAULT_PART_SIZE_BYTES = 10 * MEBIBYTE;
 export const DEFAULT_PARALLEL_UPLOAD_COUNT = 10;
 export const MAX_MULTIPART_PARTS = 10000;
-export const MULTIPART_UPLOAD_ERROR_MESSAGE =
-  "MultipartUploadError: MultipartUploadError exception has occurred. Client Version: Oracle-PythonSDK/2.192.0, OS Version: <os>, See https://docs.oracle.com/iaas/Content/API/Concepts/sdk_troubleshooting.htm for common issues and steps to resolve them. If you need to contact support, or file a GitHub issue, please include this full error message.\n";
+export const MULTIPART_UPLOAD_ERROR_MESSAGE = `MultipartUploadError: MultipartUploadError exception has occurred. Client Version: Oracle-PythonSDK/${REFERENCE_SDK_VERSION}, OS Version: <os>, See https://docs.oracle.com/iaas/Content/API/Concepts/sdk_troubleshooting.htm for common issues and steps to resolve them. If you need to contact support, or file a GitHub issue, please include this full error message.\n`;
 
 export function stripQuery(url: URL): string {
   return `${url.origin}${url.pathname}`;

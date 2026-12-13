@@ -3,6 +3,7 @@ export function sample(
   fallback = "test-value",
 ): string {
   if (param.name === "shape_availabilities") return '{"shapes":[]}';
+  if (param.name === "patch_action" && !param.choices) return "PRECHECK";
   const choices = param.choices;
   if (Array.isArray(choices) && choices.length) return String(choices[0]);
   switch (param.type) {

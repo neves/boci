@@ -5,7 +5,7 @@
 boci is a drop-in replacement for Oracle's [`oci` CLI](https://github.com/oracle/oci-cli), built on [Bun](https://bun.sh). It has the same commands, the same flags and the same output, and it starts **10× faster** (41 ms vs 413 ms for `--version`, 53 ms vs 492 ms for `os ns get`). Swap `oci` for `boci` and your scripts keep working.
 
 > [!NOTE]
-> **100% parity verified.** All **9,372 of 9,372** leaf commands across 175 OCI services are implemented and parity-tested against `oci-cli==3.96.3` on Linux, macOS, and Windows (17 documented accepted divergences in [`DIVERGENCES.md`](DIVERGENCES.md), 0 unresolved). See [Progress](#progress).
+> **100% parity verified.** All **9,397 of 9,397** leaf commands across 175 OCI services are implemented and parity-tested against `oci-cli==3.98.0` on Linux, macOS, and Windows (17 documented accepted divergences in [`DIVERGENCES.md`](DIVERGENCES.md), 0 unresolved). See [Progress](#progress).
 
 - One static binary
 - No Python, no venv
@@ -61,8 +61,8 @@ $ oci os ns get
 
 Most of the `oci` CLI is generated from the OCI SDK. boci doesn't rewrite 9,000 commands by hand. It reads them out of the real CLI and runs them all with one small engine.
 
-1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,372 commands across 175 services.
-2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,184 generated commands and 1,188 hand-written ones.
+1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,397 commands across 175 services.
+2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,209 generated commands and 1,188 hand-written ones.
 3. **Verify.** Parity tests compare boci with the real `oci`: the request it sends, stdout, stderr and exit code. Responses are recorded once, so the suite runs offline in seconds.
 
 Decisions are recorded in [`docs/adr/`](docs/adr/), and the vocabulary is in [`GLOSSARY.md`](GLOSSARY.md).
@@ -76,7 +76,7 @@ $ bun run status            # live numbers: verified / implemented / missing per
 $ bun run status --service os
 ```
 
-Snapshot: **9,372 of 9,372 commands verified (100.0%).** (8,184 generated, 1,188 custom · 17 accepted divergences, 0 unresolved.)
+Snapshot: **9,397 of 9,397 commands verified (100.0%).** (8,209 generated, 1,188 custom · 17 accepted divergences, 0 unresolved.)
 
 | Rung                                            |    Done |
 | ----------------------------------------------- | ------: |
@@ -168,7 +168,7 @@ $ export BOCI_FALLBACK=oci
 | `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |
 | `bun run build`         | Compile `dist/boci`                                         |
 
-The reference CLI is `oci-cli==3.96.3`. Install it with `uv tool install --python 3.12 oci-cli==3.96.3`.
+The reference CLI is `oci-cli==3.98.0`. Install it with `uv tool install --python 3.12 oci-cli==3.98.0`.
 
 ## FAQ
 
@@ -176,13 +176,13 @@ The reference CLI is `oci-cli==3.96.3`. Install it with `uv tool install --pytho
 No. boci is an independent open-source project and isn't affiliated with or endorsed by Oracle. It talks to the same public OCI APIs the official CLI uses.
 
 **Will my scripts break?**
-That's the point of the parity tests: all 9,372 commands are verified against the reference CLI for stdout, stderr error shape, requests, and exit codes. The 17 known accepted divergences are documented in [`DIVERGENCES.md`](DIVERGENCES.md). With `BOCI_FALLBACK=oci` set, any unsupported edge case is handed to the real `oci`.
+That's the point of the parity tests: all 9,397 commands are verified against the reference CLI for stdout, stderr error shape, requests, and exit codes. The 17 known accepted divergences are documented in [`DIVERGENCES.md`](DIVERGENCES.md). With `BOCI_FALLBACK=oci` set, any unsupported edge case is handed to the real `oci`.
 
 **Why Bun?**
 Bun compiles TypeScript into one self-contained executable that starts in milliseconds, with fast built-in crypto, HTTP and JSON. boci also skips the OCI SDK and signs requests itself, so there's very little to load.
 
 **Why is the binary 108 MB?**
-Most of it is the Bun runtime, which every compiled Bun app embeds. The command data for all 9,372 commands adds only 2.3 MB compressed. It's still one file, under a fifth of the size of the Python install, with nothing else to set up.
+Most of it is the Bun runtime, which every compiled Bun app embeds. The command data for all 9,397 commands adds only 3.3 MB compressed. It's still one file, under a fifth of the size of the Python install, with nothing else to set up.
 
 **Which oci version does boci match?**
-oci-cli 3.96.3. Moving to a newer oci release regenerates the command data and shows exactly what changed.
+oci-cli 3.98.0. Moving to a newer oci release regenerates the command data and shows exactly what changed.

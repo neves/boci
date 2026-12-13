@@ -19222,7 +19222,7 @@
           ],
           [
             "--is-override-global-retention-setting BOOLEAN",
-            "Indicates whether audit retention settings like online and offline months set at the target level override both the global settings and the target group level audit retention settings."
+            "Indicates whether audit retention settings like online and offline months set at the target level override both the global settings and the target group level audit retention settings or audit retention settings set at target database group level override the global settings."
           ],
           [
             "--if-match TEXT",
@@ -19577,6 +19577,14 @@
             "Indicates whether audit paid usage settings specified at the target database level override both the global and the target database group level paid usage settings. Enabling paid usage continues the collection of audit records beyond the free limit of one million audit records per month per target database, potentially incurring additional charges. For more information, see [Data Safe Price List]."
           ],
           [
+            "--is-override-global-retention-setting BOOLEAN",
+            "Indicates whether audit retention settings specified at the target database or target database group level override the global retention settings. Target database group level retention settings will only override the target database level retention settings if isOverrideGlobalRetentionSetting is not set at target database level."
+          ],
+          [
+            "--is-audit-trail-collection-continued-after-member-removal BOOLEAN",
+            "Indicates whether audit collection should continue on a target database audit trail after the target database is removed from this target database group. This property applies only to target database group audit profiles."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -19624,6 +19632,8 @@
           "onlineMonths": 0,
           "offlineMonths": 0,
           "isOverrideGlobalPaidUsage": true,
+          "isOverrideGlobalRetentionSetting": true,
+          "isAuditTrailCollectionContinuedAfterMemberRemoval": true,
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
           ],
@@ -19737,6 +19747,20 @@
           "key": ["isOverrideGlobalPaidUsage"],
           "param": "is_override_global_paid_usage",
           "when": "is_override_global_paid_usage is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_audit_profile_details",
+          "key": ["isOverrideGlobalRetentionSetting"],
+          "param": "is_override_global_retention_setting",
+          "when": "is_override_global_retention_setting is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_audit_profile_details",
+          "key": ["isAuditTrailCollectionContinuedAfterMemberRemoval"],
+          "param": "is_audit_trail_collection_continued_after_member_removal",
+          "when": "is_audit_trail_collection_continued_after_member_removal is not None"
         },
         {
           "target": "body",
@@ -19907,6 +19931,44 @@
           "kind": "option",
           "name": "is_override_global_paid_usage",
           "opts": ["--is-override-global-paid-usage"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "is_override_global_retention_setting",
+          "opts": ["--is-override-global-retention-setting"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "is_audit_trail_collection_continued_after_member_removal",
+          "opts": [
+            "--is-audit-trail-collection-continued-after-member-removal"
+          ],
           "secondaryOpts": [],
           "type": "boolean",
           "typeClass": "click.types.BoolParamType",
@@ -22569,6 +22631,10 @@
             "Indicates whether audit paid usage settings specified at the target database level override both the global settings and the target group level paid usage settings. Enabling paid usage continues the collection of audit records beyond the free limit of one million audit records per month per target database, potentially incurring additional charges. For more information, see [Data Safe Price List]."
           ],
           [
+            "--is-audit-trail-collection-continued-after-member-removal BOOLEAN",
+            "Indicates whether audit collection should continue on a target database audit trail after the target database is removed from this target database group. This property applies only to target database group audit profiles."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -22617,6 +22683,7 @@
           "displayName": "string",
           "isPaidUsageEnabled": true,
           "isOverrideGlobalPaidUsage": true,
+          "isAuditTrailCollectionContinuedAfterMemberRemoval": true,
           "ifMatch": "string",
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
@@ -22716,6 +22783,13 @@
         {
           "target": "body",
           "bodyArg": "update_audit_profile_details",
+          "key": ["isAuditTrailCollectionContinuedAfterMemberRemoval"],
+          "param": "is_audit_trail_collection_continued_after_member_removal",
+          "when": "is_audit_trail_collection_continued_after_member_removal is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_audit_profile_details",
           "key": ["freeformTags"],
           "transform": "parse_json_parameter",
           "param": "freeform_tags",
@@ -22808,6 +22882,26 @@
           "kind": "option",
           "name": "is_override_global_paid_usage",
           "opts": ["--is-override-global-paid-usage"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "is_audit_trail_collection_continued_after_member_removal",
+          "opts": [
+            "--is-audit-trail-collection-continued-after-member-removal"
+          ],
           "secondaryOpts": [],
           "type": "boolean",
           "typeClass": "click.types.BoolParamType",
@@ -23805,6 +23899,10 @@
             "A filter to return the target database group that matches the specified OCID."
           ],
           [
+            "--target-type [TARGET_DATABASE|TARGET_DATABASE_GROUP]",
+            "An optional filter to return audit trails for the specified target type."
+          ],
+          [
             "--limit INTEGER",
             "For list pagination. The maximum number of items to return per page in a paginated \"List\" call. For details about how pagination works, see [List Pagination]."
           ],
@@ -23862,6 +23960,7 @@
           "displayName": "string",
           "targetId": "string",
           "targetDatabaseGroupId": "string",
+          "targetType": "TARGET_DATABASE|TARGET_DATABASE_GROUP",
           "limit": 0,
           "page": "string",
           "lifecycleState": "INACTIVE|UPDATING|ACTIVE|DELETING|FAILED|NEEDS_ATTENTION",
@@ -23901,6 +24000,9 @@
           },
           "targetDatabaseGroupId": {
             "arg": "target_database_group_id"
+          },
+          "targetType": {
+            "arg": "target_type"
           },
           "limit": {
             "arg": "limit"
@@ -23976,6 +24078,12 @@
           "key": ["target_database_group_id"],
           "param": "target_database_group_id",
           "when": "target_database_group_id is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["target_type"],
+          "param": "target_type",
+          "when": "target_type is not None"
         },
         {
           "target": "kwarg",
@@ -24156,6 +24264,26 @@
         },
         {
           "kind": "option",
+          "name": "target_type",
+          "opts": ["--target-type"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
           "name": "limit",
           "opts": ["--limit"],
           "secondaryOpts": [],
@@ -24286,6 +24414,320 @@
           "eager": false,
           "choices": ["TIMECREATED", "DISPLAYNAME"],
           "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "all_pages",
+          "opts": ["--all"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "isBoolFlag": true,
+          "default": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "page_size",
+          "opts": ["--page-size"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "from_json",
+          "opts": ["--from-json"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "oci_cli.custom_types.cli_from_json.CliFromJson",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": true,
+          "callback": "oci_cli.json_skeleton_utils.cli_json_input_callback"
+        },
+        {
+          "kind": "option",
+          "name": "help",
+          "opts": ["-?", "-h", "--help"],
+          "secondaryOpts": [],
+          "type": "boolean",
+          "typeClass": "click.types.BoolParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": true,
+          "count": false,
+          "hidden": false,
+          "expose": false,
+          "eager": true,
+          "isBoolFlag": true,
+          "default": false,
+          "callback": "oci_cli.cli_util.help_callback"
+        }
+      ]
+    },
+    "audit-trail list-trail-deviations": {
+      "hidden": false,
+      "helpDoc": {
+        "usage": "[OPTIONS]",
+        "text": "Gets differences between the target database group audit trail intent and target-level audit trail state or configuration. \n[Command Reference](listTrailDeviations)",
+        "records": [
+          ["--audit-trail-id TEXT", "The OCID of the audit trail. [required]"],
+          [
+            "--limit INTEGER",
+            "For list pagination. The maximum number of items to return per page in a paginated \"List\" call. For details about how pagination works, see [List Pagination]."
+          ],
+          [
+            "--page TEXT",
+            "For list pagination. The page token representing the page at which to start retrieving results. It is usually retrieved from a previous \"List\" call. For details about how pagination works, see [List Pagination]."
+          ],
+          [
+            "--deviation-type [RETENTION_WINDOW_EXCEEDED|START_DATE_DEVIATION|STATUS_DEVIATION|AUTO_PURGE_DEVIATION|UPDATE_LAST_ARCHIVAL_TIME_DEVIATION]",
+            "An optional filter to return trail deviations matching the specified deviation type."
+          ],
+          [
+            "--target-database-id TEXT",
+            "An optional filter to return trail deviations for the specified target database."
+          ],
+          [
+            "--all",
+            "Fetches all pages of results. If you provide this option, then you cannot provide the --limit option."
+          ],
+          [
+            "--page-size INTEGER",
+            "When fetching results, the number of results to fetch per call. Only valid when used with --all or --limit, and ignored otherwise."
+          ],
+          [
+            "--from-json TEXT",
+            "Provide input to this command as a JSON document from a file using the file://path-to/file syntax.\n\nThe --generate-full-command-json-input option can be used to generate a sample json file to be used with this command option. The key names are pre-populated and match the command option names (converted to camelCase format, e.g. compartment-id --> compartmentId), while the values of the keys need to be populated by the user before using the sample file as an input to this command. For any command option that accepts multiple values, the value of the key can be a JSON array.\n\nOptions can still be provided on the command line. If an option exists in both the JSON document and the command line then the command line specified value will be used.\n\nFor examples on usage of this option, please see our \"using CLI with advanced JSON options\" link: https://docs.cloud.oracle.com/iaas/Content/API/SDKDocs/cliusing.htm#AdvancedJSONOptions"
+          ],
+          [
+            "-?, -h, --help",
+            "For detailed help on any of these individual commands, enter <command> --help."
+          ]
+        ],
+        "parse": {
+          "interspersed": true,
+          "ignoreUnknown": false,
+          "allowExtra": false
+        }
+      },
+      "help": "Gets differences between the target database group audit trail intent and target-level audit trail state or configuration. \n[Command Reference](listTrailDeviations)",
+      "callback": "services.data_safe.src.oci_cli_data_safe.generated.datasafe_cli.list_trail_deviations",
+      "jsonExamples": {
+        "full": {
+          "auditTrailId": "string",
+          "limit": 0,
+          "page": "string",
+          "deviationType": "RETENTION_WINDOW_EXCEEDED|START_DATE_DEVIATION|STATUS_DEVIATION|AUTO_PURGE_DEVIATION|UPDATE_LAST_ARCHIVAL_TIME_DEVIATION",
+          "targetDatabaseId": "string",
+          "pageSize": 0
+        },
+        "params": {}
+      },
+      "kind": "generated",
+      "operation": {
+        "client": "data_safe.data_safe",
+        "method": "list_trail_deviations",
+        "http": "GET",
+        "path": "/auditTrails/{auditTrailId}/trailDeviations",
+        "positionalArgs": ["audit_trail_id"],
+        "pathParams": {
+          "auditTrailId": "audit_trail_id"
+        },
+        "queryParams": {
+          "limit": {
+            "arg": "limit"
+          },
+          "page": {
+            "arg": "page"
+          },
+          "deviationType": {
+            "arg": "deviation_type"
+          },
+          "targetDatabaseId": {
+            "arg": "target_database_id"
+          }
+        },
+        "headerParams": {
+          "accept": {
+            "value": "application/json"
+          },
+          "content-type": {
+            "value": "application/json"
+          },
+          "opc-request-id": {
+            "arg": "opc_request_id"
+          }
+        },
+        "responseType": "TrailDeviationCollection",
+        "paginated": true
+      },
+      "bindings": [
+        {
+          "target": "kwarg",
+          "key": ["audit_trail_id"],
+          "param": "audit_trail_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["limit"],
+          "param": "limit",
+          "when": "limit is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["page"],
+          "param": "page",
+          "when": "page is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["deviation_type"],
+          "param": "deviation_type",
+          "when": "deviation_type is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["target_database_id"],
+          "param": "target_database_id",
+          "when": "target_database_id is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["opc_request_id"],
+          "transform": "use_or_generate_request_id"
+        },
+        {
+          "target": "kwarg",
+          "key": ["limit"],
+          "param": "page_size",
+          "when": "all_pages and page_size"
+        }
+      ],
+      "params": [
+        {
+          "kind": "option",
+          "name": "audit_trail_id",
+          "opts": ["--audit-trail-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": true,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "limit",
+          "opts": ["--limit"],
+          "secondaryOpts": [],
+          "type": "integer",
+          "typeClass": "click.types.IntParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "page",
+          "opts": ["--page"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "deviation_type",
+          "opts": ["--deviation-type"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": [
+            "RETENTION_WINDOW_EXCEEDED",
+            "START_DATE_DEVIATION",
+            "STATUS_DEVIATION",
+            "AUTO_PURGE_DEVIATION",
+            "UPDATE_LAST_ARCHIVAL_TIME_DEVIATION"
+          ],
+          "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "target_database_id",
+          "opts": ["--target-database-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -70964,6 +71406,10 @@
           ],
           ["--description TEXT", "The description of the report definition."],
           [
+            "--attestations COMPLEX TYPE",
+            "Ordered attestation statements to persist with the report definition.\n\nThis option is a JSON list with items of type ReportDefinitionAttestation.  For documentation on reportDefinitionAttestation please see our API reference: https://docs.oracle.com/en-us/iaas/api/#/en/datasafe/20181201/datatypes/ReportDefinitionAttestation.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -71023,6 +71469,9 @@
           "summary": {
             "__bociJsonRef": "131416e7833c24068fcf10038a604611d9c32e6c97f5f10b3985161e817b1f20"
           },
+          "attestations": {
+            "__bociJsonRef": "c51b3465ea50d6ddfe432e415398bda31047090fb4ab581fc5f9573724427318"
+          },
           "freeformTags": {
             "__bociJsonRef": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a"
           },
@@ -71035,6 +71484,7 @@
           "column-filters": "263584984270f967e49d51dd959951be082829881ad05e158393e764c84e48a6",
           "column-sortings": "7d00db2f4a4d76546912dffef081e98c29f48bd6411d9eb69c00b281f5b01cdb",
           "summary": "131416e7833c24068fcf10038a604611d9c32e6c97f5f10b3985161e817b1f20",
+          "attestations": "c51b3465ea50d6ddfe432e415398bda31047090fb4ab581fc5f9573724427318",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "defined-tags": "426f8b30629d06e2a410fff358abc444b29939116dbbdb97e6928794f61da96a"
         }
@@ -71044,6 +71494,7 @@
         "column-filters": "data_safe:list[ColumnFilter]",
         "column-sortings": "data_safe:list[ColumnSorting]",
         "summary": "data_safe:list[Summary]",
+        "attestations": "data_safe:list[ReportDefinitionAttestation]",
         "freeform-tags": "data_safe:dict(str, string)",
         "defined-tags": "data_safe:dict(str, dict(str, object))"
       },
@@ -71132,6 +71583,14 @@
           "key": ["description"],
           "param": "description",
           "when": "description is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_report_definition_details",
+          "key": ["attestations"],
+          "transform": "parse_json_parameter",
+          "param": "attestations",
+          "when": "attestations is not None"
         },
         {
           "target": "body",
@@ -71285,6 +71744,24 @@
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "attestations",
+          "opts": ["--attestations"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
           "required": false,
           "multiple": false,
           "nargs": 1,
@@ -74146,6 +74623,10 @@
           ],
           ["--description TEXT", "The description of the report definition."],
           [
+            "--attestations COMPLEX TYPE",
+            "Ordered attestation statements to persist with the report definition.\n\nThis option is a JSON list with items of type ReportDefinitionAttestation.  For documentation on reportDefinitionAttestation please see our API reference: https://docs.oracle.com/en-us/iaas/api/#/en/datasafe/20181201/datatypes/ReportDefinitionAttestation.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -74210,6 +74691,9 @@
           "summary": {
             "__bociJsonRef": "131416e7833c24068fcf10038a604611d9c32e6c97f5f10b3985161e817b1f20"
           },
+          "attestations": {
+            "__bociJsonRef": "c51b3465ea50d6ddfe432e415398bda31047090fb4ab581fc5f9573724427318"
+          },
           "freeformTags": {
             "__bociJsonRef": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a"
           },
@@ -74222,6 +74706,7 @@
           "column-filters": "263584984270f967e49d51dd959951be082829881ad05e158393e764c84e48a6",
           "column-sortings": "7d00db2f4a4d76546912dffef081e98c29f48bd6411d9eb69c00b281f5b01cdb",
           "summary": "131416e7833c24068fcf10038a604611d9c32e6c97f5f10b3985161e817b1f20",
+          "attestations": "c51b3465ea50d6ddfe432e415398bda31047090fb4ab581fc5f9573724427318",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "defined-tags": "426f8b30629d06e2a410fff358abc444b29939116dbbdb97e6928794f61da96a"
         }
@@ -74231,6 +74716,7 @@
         "column-filters": "data_safe:list[ColumnFilter]",
         "column-sortings": "data_safe:list[ColumnSorting]",
         "summary": "data_safe:list[Summary]",
+        "attestations": "data_safe:list[ReportDefinitionAttestation]",
         "freeform-tags": "data_safe:dict(str, string)",
         "defined-tags": "data_safe:dict(str, dict(str, object))"
       },
@@ -74272,6 +74758,7 @@
           "column_filters",
           "column_sortings",
           "summary",
+          "attestations",
           "freeform_tags",
           "defined_tags"
         ]
@@ -74333,6 +74820,14 @@
           "key": ["description"],
           "param": "description",
           "when": "description is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_report_definition_details",
+          "key": ["attestations"],
+          "transform": "parse_json_parameter",
+          "param": "attestations",
+          "when": "attestations is not None"
         },
         {
           "target": "body",
@@ -74468,6 +74963,24 @@
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "attestations",
+          "opts": ["--attestations"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
           "required": false,
           "multiple": false,
           "nargs": 1,
@@ -79886,6 +80399,10 @@
             "--if-match TEXT",
             "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the if-match parameter to the value of the etag from a previous GET or POST response for that resource. The resource will be updated or deleted only if the etag you provide matches the resource's current etag value."
           ],
+          [
+            "-c, --compartment-id TEXT",
+            "The OCID of the compartment containing the security assessment."
+          ],
           ["--force", "Perform deletion without prompting for confirmation."],
           [
             "--wait-for-state [ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED]",
@@ -79920,6 +80437,7 @@
         "full": {
           "securityAssessmentId": "string",
           "ifMatch": "string",
+          "compartmentId": "string",
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
           ],
@@ -79938,7 +80456,11 @@
         "pathParams": {
           "securityAssessmentId": "security_assessment_id"
         },
-        "queryParams": {},
+        "queryParams": {
+          "compartmentId": {
+            "arg": "compartment_id"
+          }
+        },
         "headerParams": {
           "accept": {
             "value": "application/json"
@@ -79966,6 +80488,12 @@
           "key": ["if_match"],
           "param": "if_match",
           "when": "if_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["compartment_id"],
+          "param": "compartment_id",
+          "when": "compartment_id is not None"
         },
         {
           "target": "kwarg",
@@ -79997,6 +80525,24 @@
           "kind": "option",
           "name": "if_match",
           "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "compartment_id",
+          "opts": ["--compartment-id", "-c"],
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
@@ -93419,6 +93965,10 @@
           ],
           ["--description TEXT", "The description of the security policy."],
           [
+            "--override-policy-conditions [UNIFIED_AUDIT_POLICY]",
+            "Specifies the policy conditions that can be overridden on the target during deployment."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -93463,6 +94013,7 @@
           "securityPolicyId": "string",
           "displayName": "string",
           "description": "string",
+          "overridePolicyConditions": ["UNIFIED_AUDIT_POLICY"],
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
           ],
@@ -93554,6 +94105,14 @@
           "key": ["description"],
           "param": "description",
           "when": "description is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_security_policy_deployment_details",
+          "key": ["overridePolicyConditions"],
+          "transform": "parse_json_parameter",
+          "param": "override_policy_conditions",
+          "when": "override_policy_conditions is not None"
         },
         {
           "target": "body",
@@ -93679,6 +94238,26 @@
           "hidden": false,
           "expose": true,
           "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "override_policy_conditions",
+          "opts": ["--override-policy-conditions"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": true,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["UNIFIED_AUDIT_POLICY"],
+          "caseSensitive": true,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -95301,6 +95880,10 @@
             "The description of the security policy deployment."
           ],
           [
+            "--override-policy-conditions [UNIFIED_AUDIT_POLICY]",
+            "Specifies the policy conditions that can be overridden on the target during deployment."
+          ],
+          [
             "--freeform-tags COMPLEX TYPE",
             "Free-form tags for this resource. Each tag is a simple key-value pair with no predefined name, type, or namespace. For more information, see [Resource Tags]\n\nExample: `{\"Department\": \"Finance\"}`\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
@@ -95347,6 +95930,7 @@
           "securityPolicyDeploymentId": "string",
           "displayName": "string",
           "description": "string",
+          "overridePolicyConditions": ["UNIFIED_AUDIT_POLICY"],
           "ifMatch": "string",
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
@@ -95399,7 +95983,11 @@
         },
         "body": "update_security_policy_deployment_details",
         "paginated": false,
-        "updateConfirm": ["freeform_tags", "defined_tags"]
+        "updateConfirm": [
+          "override_policy_conditions",
+          "freeform_tags",
+          "defined_tags"
+        ]
       },
       "bindings": [
         {
@@ -95431,6 +96019,14 @@
           "key": ["description"],
           "param": "description",
           "when": "description is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_security_policy_deployment_details",
+          "key": ["overridePolicyConditions"],
+          "transform": "parse_json_parameter",
+          "param": "override_policy_conditions",
+          "when": "override_policy_conditions is not None"
         },
         {
           "target": "body",
@@ -95502,6 +96098,26 @@
           "hidden": false,
           "expose": true,
           "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "override_policy_conditions",
+          "opts": ["--override-policy-conditions"],
+          "secondaryOpts": [],
+          "type": "choice",
+          "typeClass": "oci_cli.custom_types.cli_case_insensitive_choice.CliCaseInsensitiveChoice",
+          "required": false,
+          "multiple": true,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "choices": ["UNIFIED_AUDIT_POLICY"],
+          "caseSensitive": true,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -161666,6 +162282,10 @@
             "--if-match TEXT",
             "For optimistic concurrency control. In the PUT or DELETE call for a resource, set the if-match parameter to the value of the etag from a previous GET or POST response for that resource. The resource will be updated or deleted only if the etag you provide matches the resource's current etag value."
           ],
+          [
+            "-c, --compartment-id TEXT",
+            "The OCID of the compartment containing the user assessment."
+          ],
           ["--force", "Perform deletion without prompting for confirmation."],
           [
             "--wait-for-state [ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED]",
@@ -161700,6 +162320,7 @@
         "full": {
           "userAssessmentId": "string",
           "ifMatch": "string",
+          "compartmentId": "string",
           "waitForState": [
             "ACCEPTED|IN_PROGRESS|FAILED|SUCCEEDED|CANCELING|CANCELED|SUSPENDING|SUSPENDED"
           ],
@@ -161718,7 +162339,11 @@
         "pathParams": {
           "userAssessmentId": "user_assessment_id"
         },
-        "queryParams": {},
+        "queryParams": {
+          "compartmentId": {
+            "arg": "compartment_id"
+          }
+        },
         "headerParams": {
           "accept": {
             "value": "application/json"
@@ -161746,6 +162371,12 @@
           "key": ["if_match"],
           "param": "if_match",
           "when": "if_match is not None"
+        },
+        {
+          "target": "kwarg",
+          "key": ["compartment_id"],
+          "param": "compartment_id",
+          "when": "compartment_id is not None"
         },
         {
           "target": "kwarg",
@@ -161777,6 +162408,24 @@
           "kind": "option",
           "name": "if_match",
           "opts": ["--if-match"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "compartment_id",
+          "opts": ["--compartment-id", "-c"],
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
@@ -171122,6 +171771,14 @@
         "scimFilter": "string"
       }
     ],
+    "c51b3465ea50d6ddfe432e415398bda31047090fb4ab581fc5f9573724427318": [
+      {
+        "text": "string"
+      },
+      {
+        "text": "string"
+      }
+    ],
     "bb0d6ffd0f80942bc7aacd45e7591b289b4dc41ac5cedfee0465bdac88f66d94": [
       "This parameter should actually be a JSON object rather than an array - pick one of the following object variants to use",
       {
@@ -171989,6 +172646,11 @@
           ["offline_months_source", "str", "offlineMonthsSource"],
           ["paid_usage_source", "str", "paidUsageSource"],
           ["target_type", "str", "targetType"],
+          [
+            "is_audit_trail_collection_continued_after_member_removal",
+            "bool",
+            "isAuditTrailCollectionContinuedAfterMemberRemoval"
+          ],
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
@@ -172109,6 +172771,7 @@
           ["id", "str", "id"],
           ["audit_profile_id", "str", "auditProfileId"],
           ["target_id", "str", "targetId"],
+          ["target_type", "str", "targetType"],
           ["display_name", "str", "displayName"],
           ["time_created", "datetime", "timeCreated"],
           ["time_updated", "datetime", "timeUpdated"],
@@ -172141,6 +172804,7 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
           "lifecycle_state": [
             "INACTIVE",
             "UPDATING",
@@ -172208,6 +172872,7 @@
           ["trail_location", "str", "trailLocation"],
           ["compartment_id", "str", "compartmentId"],
           ["target_id", "str", "targetId"],
+          ["target_type", "str", "targetType"],
           ["lifecycle_state", "str", "lifecycleState"],
           ["lifecycle_details", "str", "lifecycleDetails"],
           ["is_auto_purge_enabled", "bool", "isAutoPurgeEnabled"],
@@ -176033,6 +176698,7 @@
           ["time_created", "datetime", "timeCreated"],
           ["time_updated", "datetime", "timeUpdated"],
           ["scim_filter", "str", "scimFilter"],
+          ["attestations", "list[ReportDefinitionAttestation]", "attestations"],
           ["column_info", "list[Column]", "columnInfo"],
           ["column_filters", "list[ColumnFilter]", "columnFilters"],
           ["column_sortings", "list[ColumnSorting]", "columnSortings"],
@@ -176088,6 +176754,9 @@
           ],
           "scheduled_report_mime_type": ["PDF", "XLS", "JSON"]
         }
+      },
+      "ReportDefinitionAttestation": {
+        "attributes": [["text", "str", "text"]]
       },
       "ReportDefinitionCollection": {
         "attributes": [["items", "list[ReportDefinitionSummary]", "items"]]
@@ -176809,6 +177478,11 @@
           ["target_type", "str", "targetType"],
           ["time_deployed", "datetime", "timeDeployed"],
           ["security_policy_id", "str", "securityPolicyId"],
+          [
+            "override_policy_conditions",
+            "list[str]",
+            "overridePolicyConditions"
+          ],
           ["time_created", "datetime", "timeCreated"],
           ["time_updated", "datetime", "timeUpdated"],
           ["lifecycle_state", "str", "lifecycleState"],
@@ -176819,6 +177493,7 @@
         ],
         "enums": {
           "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
+          "override_policy_conditions": ["UNIFIED_AUDIT_POLICY"],
           "lifecycle_state": [
             "CREATING",
             "UPDATING",
@@ -176846,6 +177521,11 @@
           ["target_type", "str", "targetType"],
           ["time_deployed", "datetime", "timeDeployed"],
           ["security_policy_id", "str", "securityPolicyId"],
+          [
+            "override_policy_conditions",
+            "list[str]",
+            "overridePolicyConditions"
+          ],
           ["time_created", "datetime", "timeCreated"],
           ["time_updated", "datetime", "timeUpdated"],
           ["lifecycle_state", "str", "lifecycleState"],
@@ -176855,6 +177535,7 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "override_policy_conditions": ["UNIFIED_AUDIT_POLICY"],
           "lifecycle_state": [
             "CREATING",
             "UPDATING",
@@ -178871,6 +179552,68 @@
           "status": ["ENABLED", "DISABLED"],
           "certificate_store_type": ["JKS"]
         }
+      },
+      "TrailDeviationCollection": {
+        "attributes": [["items", "list[TrailDeviationSummary]", "items"]]
+      },
+      "TrailDeviationItem": {
+        "attributes": [
+          ["deviation_type", "str", "deviationType"],
+          ["deviation_details", "str", "deviationDetails"],
+          [
+            "audit_collection_start_time",
+            "datetime",
+            "auditCollectionStartTime"
+          ],
+          [
+            "audit_collection_start_time_sources",
+            "list[str]",
+            "auditCollectionStartTimeSources"
+          ],
+          ["status", "str", "status"],
+          ["status_sources", "list[str]", "statusSources"],
+          ["is_auto_purge_enabled", "bool", "isAutoPurgeEnabled"],
+          ["auto_purge_sources", "list[str]", "autoPurgeSources"],
+          [
+            "can_update_last_archive_time_on_target",
+            "bool",
+            "canUpdateLastArchiveTimeOnTarget"
+          ],
+          [
+            "update_last_archive_time_sources",
+            "list[str]",
+            "updateLastArchiveTimeSources"
+          ]
+        ],
+        "enums": {
+          "deviation_type": [
+            "RETENTION_WINDOW_EXCEEDED",
+            "START_DATE_DEVIATION",
+            "STATUS_DEVIATION",
+            "AUTO_PURGE_DEVIATION",
+            "UPDATE_LAST_ARCHIVAL_TIME_DEVIATION"
+          ],
+          "status": [
+            "STARTING",
+            "COLLECTING",
+            "RECOVERING",
+            "IDLE",
+            "STOPPING",
+            "STOPPED",
+            "RESUMING",
+            "RETRYING",
+            "NOT_STARTED",
+            "STOPPED_NEEDS_ATTN",
+            "STOPPED_FAILED"
+          ]
+        }
+      },
+      "TrailDeviationSummary": {
+        "attributes": [
+          ["target_database_id", "str", "targetDatabaseId"],
+          ["target_audit_trail_id", "str", "targetAuditTrailId"],
+          ["deviation_items", "list[TrailDeviationItem]", "deviationItems"]
+        ]
       },
       "TruncateTableFormatEntry": {
         "attributes": [

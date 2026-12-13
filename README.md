@@ -1,17 +1,108 @@
 # boci
 
-**The OCI CLI, without the wait.**
+**A fast, drop-in replacement for Oracle’s [OCI CLI](https://github.com/oracle/oci-cli).**
 
-boci is a drop-in replacement for Oracle's [`oci` CLI](https://github.com/oracle/oci-cli), built on [Bun](https://bun.sh). It has the same commands, the same flags and the same output, and it starts **10× faster** (41 ms vs 413 ms for `--version`, 53 ms vs 492 ms for `os ns get`). Swap `oci` for `boci` and your scripts keep working.
+Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **41 ms** for `--version`, about **10× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
 
-> [!NOTE]
-> **100% parity verified.** All **9,397 of 9,397** leaf commands across 175 OCI services are implemented and parity-tested against `oci-cli==3.98.0` on Linux, macOS, and Windows (17 documented accepted divergences in [`DIVERGENCES.md`](DIVERGENCES.md), 0 unresolved). See [Progress](#progress).
+[Website](https://boci.pages.dev) · [Mirror](https://neves.github.io/boci/) · [Releases](https://github.com/neves/boci/releases) · [npm](https://www.npmjs.com/package/boci-cli) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-- One static binary
-- No Python, no venv
-- Parity-tested against the real `oci`
+## Contents
 
-Homepage: [boci.pages.dev](https://boci.pages.dev) · [neves.github.io/boci](https://neves.github.io/boci/) ([`site/index.html`](site/index.html))
+- [Installation](#installation) · [npm](#npm) · [mise](#mise) · [Other options](#other-installation-options)
+- [Quick start](#quick-start)
+- [Compatibility](#compatibility)
+- [Benchmarks](#benchmarks)
+- [How it works](#how-it-works)
+- [Development](#development)
+- [FAQ](#faq)
+
+## Installation
+
+Choose one installation method. For a standalone binary, use [mise with GitHub Releases](#mise) or [download a release](https://github.com/neves/boci/releases/latest). To use the code on the main branch, [build from source](#build-from-source).
+
+### npm
+
+The [`boci-cli` package](https://www.npmjs.com/package/boci-cli) installs the `boci` command. It runs TypeScript directly, so install [Bun](https://bun.sh) and keep it on your `PATH`.
+
+```sh
+npm install -g boci-cli
+```
+
+### mise
+
+Install the standalone binary from GitHub Releases with [mise](https://mise.jdx.dev).
+
+```sh
+mise use -g github:neves/boci
+```
+
+To install the npm package through mise, make sure Bun is on your `PATH` and run the following command.
+
+```sh
+mise use -g npm:boci-cli
+```
+
+If mise’s built-in installer rejects a newly published package because of its age, you can review the [npm release](https://www.npmjs.com/package/boci-cli?activeTab=versions) and explicitly select the npm CLI for this installation.
+
+```sh
+MISE_NPM_PACKAGE_MANAGER=npm mise use -g npm:boci-cli
+```
+
+### Other installation options
+
+| Method                     | Command                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| Homebrew (macOS and Linux) | `brew install neves/tap/boci`                                                            |
+| Scoop (Windows)            | `scoop bucket add neves https://github.com/neves/scoop-bucket` then `scoop install boci` |
+| Nix (run directly)         | `nix run github:neves/boci`                                                              |
+
+**Shell installer for Linux and macOS**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh
+```
+
+**PowerShell installer for Windows**
+
+```powershell
+irm https://raw.githubusercontent.com/neves/boci/main/site/install.ps1 | iex
+```
+
+## Quick start
+
+Check the installed CLI without making an API call. The version is the matching **Oracle CLI version**, which can vary by release.
+
+```sh
+boci --version
+boci --help
+```
+
+With a profile in `~/.oci/config`, replace `my-profile` with its name to look up your Object Storage namespace.
+
+```sh
+boci os ns get --profile my-profile
+```
+
+To use boci as `oci` in your current shell, set an alias. If you also have Oracle’s CLI installed, you can enable fallback for unsupported cases.
+
+```sh
+alias oci=boci
+export BOCI_FALLBACK=oci
+```
+
+## Compatibility
+
+The current source targets **OCI CLI 3.98.0**. Published packages may target an earlier version. boci reads `~/.oci/config`, `oci_cli_rc`, and `OCI_CLI_*` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.
+
+| Coverage                                 |                    Result |
+| ---------------------------------------- | ------------------------: |
+| Commands verified                        |     9,397 of 9,397 (100%) |
+| OCI services                             |                       175 |
+| Generated commands                       |                     8,209 |
+| Hand-written commands                    |                     1,188 |
+| [Documented divergences](DIVERGENCES.md) | 17 accepted, 0 unresolved |
+
+See [development](#development) for commands to inspect coverage by service.
 
 ## Benchmarks
 
@@ -23,7 +114,7 @@ Before `oci` sends a single request, Python has to start and import the whole CL
 | Peak memory (`--version`) |             **57 MB** |                66 MB | 14% less     |
 | Install size              | **108 MB** (one file) | 575 MB (Python venv) | 5.3× smaller |
 
-Where `oci`'s time goes today (median of 10 runs). Offline rows use a local fake endpoint, so they measure CLI overhead only:
+The following timings are medians of 10 runs. Offline rows use a local fake endpoint to measure CLI overhead.
 
 | Command                                |     oci | of which start-up | boci              |
 | -------------------------------------- | ------: | ----------------: | ----------------- |
@@ -40,43 +131,55 @@ Where `oci`'s time goes today (median of 10 runs). Offline rows use a local fake
 
 Start-up share = oci's import floor (412 ms) divided by the command's total. Measured on an Intel Core i3-7100 (4 threads), Linux, oci-cli 3.96.3 on Python 3.12, Bun 1.4.5. Peak memory is taken through a tiny C launcher so the parent process doesn't inflate it. Reproduce with `bun run bench`, or `bun run bench:live` to add real API calls. Results are written to [`bench/results/latest.md`](bench/results/latest.md).
 
-## Drop-in
-
-boci aims for 1:1 parity with the `oci` CLI:
-
-- every service, command and flag;
-- the same JSON on stdout;
-- the same error shape on stderr;
-- the same exit codes;
-- the same `~/.oci/config`, `oci_cli_rc` and `OCI_CLI_*` behaviour.
-
-Anything that can't match yet is listed as a known divergence in `DIVERGENCES.md` instead of failing silently.
-
-```console
-$ alias oci=boci   # that's the whole migration
-$ oci os ns get
-```
-
 ## How it works
 
-Most of the `oci` CLI is generated from the OCI SDK. boci doesn't rewrite 9,000 commands by hand. It reads them out of the real CLI and runs them all with one small engine.
+boci extracts command definitions from Oracle’s CLI at build time. At runtime, it signs requests and calls OCI APIs directly.
 
 1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,397 commands across 175 services.
 2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,209 generated commands and 1,188 hand-written ones.
-3. **Verify.** Parity tests compare boci with the real `oci`: the request it sends, stdout, stderr and exit code. Responses are recorded once, so the suite runs offline in seconds.
+3. **Verify.** The offline suite compares requests, output, errors, and exit codes against recorded behavior from Oracle’s CLI.
 
 Decisions are recorded in [`docs/adr/`](docs/adr/), and the vocabulary is in [`GLOSSARY.md`](GLOSSARY.md).
 
-## Progress
+## Development
 
-The work follows a ladder, easiest first: tooling, then offline behaviour, then the first signed request. After that come reads, lists, writes, waiters and other auth methods. The hand-written commands come last. The full ladder is in [`PLAN.md`](PLAN.md).
+### Build from source
 
-```console
-$ bun run status            # live numbers: verified / implemented / missing per service
-$ bun run status --service os
+Install [Bun](https://bun.sh) 1.4.5 or newer, then build the executable at `dist/boci`.
+
+```sh
+git clone https://github.com/neves/boci
+cd boci
+bun install
+bun run build
+./dist/boci --version
 ```
 
-Snapshot: **9,397 of 9,397 commands verified (100.0%).** (8,209 generated, 1,188 custom · 17 accepted divergences, 0 unresolved.)
+### Tests and tooling
+
+| Command                 | What it does                                                |
+| ----------------------- | ----------------------------------------------------------- |
+| `bun run extract`       | Regenerate `spec/` from the pinned oci-cli (needs `uv`)     |
+| `bun run status`        | Parity progress per service and ladder rung                 |
+| `bun test`              | Offline test suite (never touches the network or `~/.oci`)  |
+| `bun run verify`        | Run checks for affected files (add `--full` for all cases)  |
+| `mise exec -- bun lint` | Lint the codebase with Bun canary (`mise.toml`)             |
+| `bun run fuzz`          | Differential fuzzing against the reference `oci` CLI        |
+| `bun run parity:live`   | Record or confirm parity against the profile in `.env.test` |
+| `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |
+| `bun run build`         | Compile `dist/boci`                                         |
+
+The reference CLI is `oci-cli==3.98.0`. Install it with `uv tool install --python 3.12 oci-cli==3.98.0`.
+
+Inspect the [implementation plan](PLAN.md) and check verification status for all services or a single service.
+
+```sh
+bun run status
+bun run status --service os
+```
+
+<details>
+<summary>Implementation milestones</summary>
 
 | Rung                                            |    Done |
 | ----------------------------------------------- | ------: |
@@ -92,97 +195,26 @@ Snapshot: **9,397 of 9,397 commands verified (100.0%).** (8,209 generated, 1,188
 | Rung 8 — Remaining commands and Engine features | 211/211 |
 | Rung 9 — Differential fuzzing                   |   34/34 |
 
-## Install
-
-With [mise](https://mise.jdx.dev) (binary from GitHub Releases or npm):
-
-```console
-$ mise use -g github:neves/boci
-# or
-$ mise use -g npm:boci-cli
-```
-
-With **Homebrew** (macOS & Linux):
-
-```console
-$ brew install neves/tap/boci
-```
-
-With **Scoop** (Windows):
-
-```console
-$ scoop bucket add neves https://github.com/neves/scoop-bucket
-$ scoop install boci
-```
-
-With **Nix**:
-
-```console
-$ nix run github:neves/boci
-```
-
-With **curl / PowerShell**:
-
-```console
-$ curl -fsSL https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh
-```
-
-```powershell
-irm https://raw.githubusercontent.com/neves/boci/main/site/install.ps1 | iex
-```
-
-Or build from source with [Bun](https://bun.sh) 1.4.5 or newer:
-
-```console
-$ git clone https://github.com/neves/boci
-$ cd boci && bun install
-$ bun run build          # → dist/boci
-$ bun run status         # what works, what's missing
-$ bun test               # offline parity suite
-```
-
-Use it as `oci`:
-
-```console
-# boci reads your existing ~/.oci/config
-$ boci os ns get --profile my-profile
-
-# or make it the default, scripts unchanged
-$ alias oci=boci
-
-# optional: fall back to the real oci on any unsupported edge case (otherwise: exit code 3)
-$ export BOCI_FALLBACK=oci
-```
-
-## Development
-
-| Command                 | What it does                                                |
-| ----------------------- | ----------------------------------------------------------- |
-| `bun run extract`       | Regenerate `spec/` from the pinned oci-cli (needs `uv`)     |
-| `bun run status`        | Parity progress per service and ladder rung                 |
-| `bun test`              | Offline test suite (never touches the network or `~/.oci`)  |
-| `bun run verify`        | Format, typecheck, build, and full parity suite             |
-| `mise exec -- bun lint` | Lint the codebase with Bun canary (`mise.toml`)             |
-| `bun run fuzz`          | Differential fuzzing against the reference `oci` CLI        |
-| `bun run parity:live`   | Record or confirm parity against the profile in `.env.test` |
-| `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |
-| `bun run build`         | Compile `dist/boci`                                         |
-
-The reference CLI is `oci-cli==3.98.0`. Install it with `uv tool install --python 3.12 oci-cli==3.98.0`.
+</details>
 
 ## FAQ
 
-**Is this an official Oracle project?**
+### Is this an official Oracle project?
+
 No. boci is an independent open-source project and isn't affiliated with or endorsed by Oracle. It talks to the same public OCI APIs the official CLI uses.
 
-**Will my scripts break?**
-That's the point of the parity tests: all 9,397 commands are verified against the reference CLI for stdout, stderr error shape, requests, and exit codes. The 17 known accepted divergences are documented in [`DIVERGENCES.md`](DIVERGENCES.md). With `BOCI_FALLBACK=oci` set, any unsupported edge case is handed to the real `oci`.
+### Will my scripts break?
 
-**Why Bun?**
+Check the [known differences](DIVERGENCES.md) before switching production scripts. With `BOCI_FALLBACK=oci` set, any unsupported edge case is handed to the real `oci`.
+
+### Why Bun?
+
 Bun compiles TypeScript into one self-contained executable that starts in milliseconds, with fast built-in crypto, HTTP and JSON. boci also skips the OCI SDK and signs requests itself, so there's very little to load.
 
-**Why is the binary 108 MB?**
+### What accounts for the binary size?
+
 Most of it is the Bun runtime, which every compiled Bun app embeds. The command data for all 9,397 commands adds only 3.3 MB compressed. It's still one file, under a fifth of the size of the Python install, with nothing else to set up.
 
-**Which oci version does boci match?**
+### Which OCI CLI version does boci match?
+
 boci 0.0.3 matches OCI CLI 3.98.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.98.0`. See the [0.0.3 changelog](CHANGELOG.md#003---2026-12-12) for new commands and removed flags.

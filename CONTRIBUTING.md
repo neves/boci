@@ -45,3 +45,13 @@ If a difference from `oci` is intentional or currently unresolvable, document it
 
 - Committed fixtures and recordings in `test/recordings/` and `test/parity/golden/` must never contain real tenancy/user OCIDs, namespaces, key fingerprints, private keys, session tokens, or local home directory paths.
 - Live tests (`bun run parity:live`) use `.env.test` (`BOCI_TEST_PROFILE=<profile>`) and must only create Always-Free resources named `boci-parity-*` tagged `boci-parity=true`.
+
+## npm releases
+
+The root package is private so development installs can run from source without downloading platform binaries. The tag workflow builds the standalone executables once, checks their SHA256SUMS, and runs `bun run package:npm` to stage eight public packages under `dist/npm/`. The launcher pins all seven native packages in `optionalDependencies`. npm selects the matching package using its `os`, `cpu`, and Linux `libc` fields. Each native package points `main` at its executable so `npm/boci.cjs` can resolve the binary without duplicating the release filename conventions. Publish all seven native packages before `boci-cli`.
+
+During npm’s `preinstall`, the package replaces its fallback entry point with a hard link to the matching binary, or a copy if linking fails. This happens before npm creates Windows shims so they select the executable directly. Other package managers and installs with scripts disabled retain the Node.js fallback. The release workflow tests both paths offline.
+
+For a first release, make sure the workflow can publish `boci-cli` and create packages in the `@neves` scope. If a package does not yet have a [trusted publisher](https://docs.npmjs.com/trusted-publishers/), the publish step can use the repository's `NPM_TOKEN` secret. Once each package trusts `neves/boci` and `release.yml` for direct publishing, remove the temporary secret.
+
+To check the tarballs locally, build the seven targets listed in [the release workflow](.github/workflows/release.yml) into `dist/`, run `bun run package:npm`, and inspect `npm pack --dry-run ./dist/npm/boci-cli`. The published launcher should contain no TypeScript, specs, or bundled executables.

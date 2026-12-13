@@ -22,21 +22,29 @@ Choose one installation method. For a standalone binary, use [mise with GitHub R
 
 ### npm
 
-The [`boci-cli` package](https://www.npmjs.com/package/boci-cli) installs the `boci` command. It runs TypeScript directly, so install [Bun](https://bun.sh) and keep it on your `PATH`.
+Starting with **boci-cli 0.0.3**, install with **Node.js 18+ and npm**. The [npm package](https://www.npmjs.com/package/boci-cli) selects the compiled binary for your platform. With install scripts enabled, `boci` runs that binary directly, without starting Node.js or requiring a separate Bun installation.
+
+> [!NOTE]
+> The older npm release `0.0.1` requires Bun. Until `0.0.3` is published, use the [standalone binary](https://github.com/neves/boci/releases/latest) to run without Bun.
 
 ```sh
 npm install -g boci-cli
+boci --version
 ```
+
+If you install with `--ignore-scripts` or your package manager blocks install scripts, a small Node.js launcher runs the same binary. Keep Node.js on your `PATH` in that case.
+
+Supported targets include Linux x64 and arm64 (glibc or musl), macOS x64 and arm64, and Windows x64. Keep optional dependencies enabled. If your npm configuration omits them, run `npm install -g --include=optional boci-cli`.
 
 ### mise
 
-Install the standalone binary from GitHub Releases with [mise](https://mise.jdx.dev).
+For direct execution without Node.js, install the standalone binary from GitHub Releases with [mise](https://mise.jdx.dev).
 
 ```sh
 mise use -g github:neves/boci
 ```
 
-To install the npm package through mise, make sure Bun is on your `PATH` and run the following command.
+The mise npm backend may skip install scripts and use the [Node.js fallback](#npm). Keep Node.js 18+ on your `PATH` for this method.
 
 ```sh
 mise use -g npm:boci-cli
@@ -106,7 +114,7 @@ See [development](#development) for commands to inspect coverage by service.
 
 ## Benchmarks
 
-Before `oci` sends a single request, Python has to start and import the whole CLI package. That costs over 400 ms on every call, and it adds up in scripts.
+These measurements use the standalone binary. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.
 
 |                           |                  boci |                  oci |              |
 | ------------------------- | --------------------: | -------------------: | ------------ |

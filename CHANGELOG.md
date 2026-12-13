@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The npm package installs the native binary for your platform and runs it directly. A Node.js 18+ launcher handles installs that skip lifecycle scripts. Neither path requires a separate Bun installation.
+
 - Added 25 commands across seven services, including Compute Management instance pool refreshes, Big Data capacity reservations, Database key management, Data Safe audit trail deviations, GoldenGate AI Data Catalog Storage connections, Load Balancer ICMP configuration, and Recovery analytics.
 - Added options including `--vector-user-config` for autonomous database creation, `--detach-mode` for instance pool detachments, and `--opc-guardrail-metadata` for Generative AI chat.
 

@@ -424,6 +424,11 @@ export function planVerification(
       continue;
     }
 
+    if (file.startsWith("npm/") || file === "scripts/package-npm.ts") {
+      addUnit("test/unit/npm-package.test.ts");
+      continue;
+    }
+
     if (file.startsWith("scripts/")) {
       addUnit(...findTransitiveUnitTests(file, reverseImports));
       if (file === "scripts/ladder.ts" || file === "scripts/ladder-lib.ts") {

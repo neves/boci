@@ -24,6 +24,9 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Check release version
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+
       - name: Build binaries
         env:
           BOCI_VERSION: ${{ github.ref_name }}
@@ -62,24 +65,56 @@ jobs:
             dist/SHA256SUMS
 
   publish-npm:
+    needs: build-and-release
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
 
-      - run: bun install --frozen-lockfile
+      - name: Download and verify the release binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir dist --pattern 'boci-*' --pattern SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
 
-      - name: Publish to npm
-        run: npm publish --provenance --access public
+      - name: Pack and test direct execution and the Node fallback
+        run: |
+          bun run package:npm "$GITHUB_REF_NAME"
+          mkdir dist/tarballs
+          for dir in dist/npm/*; do
+            npm pack "./$dir" --pack-destination dist/tarballs
+          done
+          packages=(./dist/tarballs/boci-cli-*.tgz ./dist/tarballs/neves-boci-linux-x64-[0-9]*.tgz)
+          npm install --offline --no-audit --no-fund --prefix "$RUNNER_TEMP/native" "${packages[@]}"
+          cmp dist/boci-linux-x64 "$RUNNER_TEMP/native/node_modules/.bin/boci"
+          PATH="" "$RUNNER_TEMP/native/node_modules/.bin/boci" --version
+          npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/fallback" "${packages[@]}"
+          "$RUNNER_TEMP/fallback/node_modules/.bin/boci" --version
+
+      - name: Publish native packages before the launcher
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for file in dist/tarballs/neves-boci-*.tgz dist/tarballs/boci-cli-*.tgz; do
+            # On retries, only reuse a published version with identical bytes.
+            spec=$(tar -xOf "$file" package/package.json | jq -r '.name + "@" + .version')
+            if integrity=$(npm view "$spec" dist.integrity 2>/dev/null); then
+              test "$integrity" = "sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+            else
+              npm publish "./$file" --provenance --access public
+            fi
+          done
 
   update-repo-manifests:
     needs: build-and-release

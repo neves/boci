@@ -106,12 +106,12 @@ test.skipIf(!node)(
           main: "tool.exe",
         }),
       );
-      // Stand in for boci with a real executable, without building a release in the unit suite.
+      // Bun is relocatable. Moving a Homebrew Node executable on macOS can break its dylib lookup.
       const executable = join(native, "tool.exe");
       try {
-        await link(node!, executable);
+        await link(process.execPath, executable);
       } catch {
-        await copyFile(node!, executable);
+        await copyFile(process.execPath, executable);
       }
       if (os === "linux") {
         // Some clients install both variants. Put the wrong one first.
@@ -143,7 +143,7 @@ test.skipIf(!node)(
         );
       }
       const result = run();
-      expect(result.exitCode).toBe(37);
+      expect(result.exitCode, result.stderr.toString()).toBe(37);
       expect(result.stdout.toString()).toBe("hello");
       expect(result.stderr.toString().trim()).toBe("one argument & more");
       const install = (agent = "npm/11.0.0") =>
@@ -155,6 +155,20 @@ test.skipIf(!node)(
       expect(await Bun.file(launcher).text()).toStartWith(
         "#!/usr/bin/env node",
       );
+      const fallback = await Bun.file(launcher).text();
+      // Bun provides its own node shim for trusted lifecycle scripts.
+      const trusted = Bun.spawnSync([process.execPath, join(app, "boci.cjs")], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: "",
+          npm_config_user_agent: "bun/1.4.5 npm/?",
+        },
+      });
+      expect(trusted.exitCode).toBe(0);
+      expect((await stat(launcher)).size).toBe((await stat(executable)).size);
+      await rm(launcher);
+      await Bun.write(launcher, fallback);
       expect(install().exitCode).toBe(0);
       // npm rebuild may invoke the hook again on an existing native install.
       expect(install().exitCode).toBe(0);

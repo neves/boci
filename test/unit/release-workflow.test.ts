@@ -9,6 +9,9 @@ interface WorkflowStep {
 }
 
 interface WorkflowJob {
+  with?: { release?: boolean };
+  uses?: string;
+  strategy?: { matrix: { os: string[] } };
   needs?: string;
   permissions?: Record<string, string>;
   steps?: WorkflowStep[];
@@ -31,20 +34,23 @@ async function loadReleaseWorkflow(): Promise<WorkflowFile> {
 
 describe("release workflow build provenance", () => {
   test("npm publishes verified native tarballs before the Node launcher", async () => {
-    const job = (await loadReleaseWorkflow()).jobs?.["publish-npm"];
-    expect(job?.needs).toBe("build-and-release");
+    const jobs = (await loadReleaseWorkflow()).jobs!;
+    expect(jobs["test-npm"]?.needs).toBe("build-and-release");
+    expect(jobs["test-npm"]?.uses).toBe("./.github/workflows/npm-installs.yml");
+    expect(jobs["test-npm"]?.with?.release).toBe(true);
+    const job = jobs["publish-npm"];
+    expect(job?.needs).toBe("test-npm");
     expect(job?.permissions?.["id-token"]).toBe("write");
+    expect(
+      job?.steps?.some(
+        (s) =>
+          s.uses?.startsWith("actions/download-artifact@") &&
+          s.with?.name === "npm-packages",
+      ),
+    ).toBe(true);
     const script = job?.steps?.map((s) => s.run).join("\n") ?? "";
+    expect(script).not.toContain("npm pack");
     const commands = [
-      "gh release download",
-      "sha256sum --check",
-      "bun run package:npm",
-      "npm pack",
-      "npm install --offline",
-      "cmp dist/boci-linux-x64",
-      'PATH="" "$RUNNER_TEMP/native/node_modules/.bin/boci"',
-      "npm install --offline --ignore-scripts",
-      "$RUNNER_TEMP/fallback/node_modules/.bin/boci",
       "dist/tarballs/neves-boci-*.tgz dist/tarballs/boci-cli-*.tgz",
       "npm publish",
     ];
@@ -54,6 +60,63 @@ describe("release workflow build provenance", () => {
       expect(index, command).toBeGreaterThan(previous);
       previous = index;
     }
+  });
+
+  test("install checks pack verified release binaries and run on all three operating systems", async () => {
+    const text = await Bun.file(
+      resolve(import.meta.dir, "../../.github/workflows/npm-installs.yml"),
+    ).text();
+    const { on, jobs } = Bun.YAML.parse(text) as WorkflowFile & {
+      on: {
+        workflow_call: unknown;
+        push: { paths: string[] };
+        pull_request: { paths: string[] };
+      };
+    };
+    expect(on).toHaveProperty("workflow_call");
+    for (const event of [on.push, on.pull_request]) {
+      const matches = (file: string) =>
+        event.paths.some((path) => new Bun.Glob(path).match(file));
+      for (const file of [
+        "npm/boci.cjs",
+        "scripts/build.ts",
+        "scripts/package-npm.ts",
+        "scripts/test-npm-installs.ts",
+        "package.json",
+        "bun.lock",
+      ])
+        expect(matches(file), file).toBe(true);
+      for (const file of [
+        "README.md",
+        "site/index.html",
+        "src/commands/example.ts",
+      ])
+        expect(matches(file), file).toBe(false);
+    }
+    const pack = jobs!.pack!;
+    const script = pack.steps!.map((s) => s.run).join("\n");
+    expect(script).toMatch(
+      /gh release download[\s\S]+sha256sum --check[\s\S]+bun run package:npm[\s\S]+npm pack/,
+    );
+    expect(
+      pack.steps!.some(
+        (s) =>
+          s.uses?.startsWith("actions/upload-artifact@") &&
+          s.with?.name === "npm-packages",
+      ),
+    ).toBe(true);
+    const install = jobs!.install!;
+    expect(install.needs).toBe("pack");
+    expect(install.strategy?.matrix.os).toEqual([
+      "ubuntu-latest",
+      "macos-latest",
+      "windows-latest",
+    ]);
+    expect(
+      install.steps!.some((s) =>
+        s.run?.includes("bun scripts/test-npm-installs.ts"),
+      ),
+    ).toBe(true);
   });
 
   test("build-and-release job has attestations: write, id-token: write, and contents: write permissions", async () => {
@@ -70,7 +133,7 @@ describe("release workflow build provenance", () => {
     const steps = workflow.jobs?.["build-and-release"]?.steps ?? [];
 
     const buildIndex = steps.findIndex((s) =>
-      s.run?.includes("bun run build --outfile"),
+      s.run?.includes("bash scripts/build-release.sh"),
     );
     const attestIndex = steps.findIndex((s) =>
       s.uses?.startsWith("actions/attest-build-provenance@"),
@@ -87,9 +150,11 @@ describe("release workflow build provenance", () => {
     const subjectPath = attestStep?.with?.["subject-path"];
     expect(subjectPath).toBeTruthy();
 
-    const buildStep = steps[buildIndex];
+    const buildScript = await Bun.file(
+      resolve(import.meta.dir, "../../scripts/build-release.sh"),
+    ).text();
     const builtBinaries = [
-      ...(buildStep?.run?.matchAll(/--outfile\s+(dist\/\S+)/g) ?? []),
+      ...buildScript.matchAll(/--outfile\s+(dist\/\S+)/g),
     ].map((m) => m[1]!);
     expect(builtBinaries.length).toBeGreaterThan(0);
 

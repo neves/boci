@@ -1,0 +1,92 @@
+name: npm and Bun installs
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: &packaging
+      - ".github/workflows/npm-installs.yml"
+      - ".github/workflows/release.yml"
+      - "npm/**"
+      - "scripts/build.ts"
+      - "scripts/build-release.sh"
+      - "scripts/package-npm.ts"
+      - "scripts/test-npm-installs.ts"
+      - "src/core/version.ts"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - ".npmrc"
+      - "test/unit/npm-package.test.ts"
+      - "test/unit/release-workflow.test.ts"
+  pull_request:
+    paths: *packaging
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build candidate binaries
+        if: ${{ !inputs.release }}
+        run: |
+          bun install --frozen-lockfile
+          bash scripts/build-release.sh
+          (cd dist && sha256sum boci-* > SHA256SUMS)
+      - name: Download and verify the release binaries
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir dist --pattern 'boci-*' --pattern SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
+      - name: Pack the launcher and all platform packages
+        run: |
+          bun run package:npm
+          mkdir dist/tarballs
+          cp dist/SHA256SUMS dist/tarballs/
+          for dir in dist/npm/*; do
+            file=$(npm pack "./$dir" --silent --pack-destination dist/tarballs)
+            tar -xOf "dist/tarballs/$file" package/package.json > "dist/tarballs/$file.json"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: npm-packages
+          path: dist/tarballs/
+          compression-level: 0
+          overwrite: true
+
+  install:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/download-artifact@v7
+        with:
+          name: npm-packages
+          path: dist/tarballs
+      - name: Exercise npm and Bun with and without install scripts
+        run: bun scripts/test-npm-installs.ts

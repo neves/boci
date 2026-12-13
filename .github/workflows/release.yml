@@ -30,14 +30,7 @@ jobs:
       - name: Build binaries
         env:
           BOCI_VERSION: ${{ github.ref_name }}
-        run: |
-          bun run build --outfile dist/boci-linux-x64 --target bun-linux-x64
-          bun run build --outfile dist/boci-linux-arm64 --target bun-linux-arm64
-          bun run build --outfile dist/boci-linux-x64-musl --target bun-linux-x64-musl
-          bun run build --outfile dist/boci-linux-arm64-musl --target bun-linux-arm64-musl
-          bun run build --outfile dist/boci-darwin-x64 --target bun-darwin-x64
-          bun run build --outfile dist/boci-darwin-arm64 --target bun-darwin-arm64
-          bun run build --outfile dist/boci-windows-x64.exe --target bun-windows-x64
+        run: bash scripts/build-release.sh
 
       - name: Generate SHA256SUMS
         run: |
@@ -64,8 +57,16 @@ jobs:
             dist/boci-windows-x64.exe
             dist/SHA256SUMS
 
-  publish-npm:
+  test-npm:
     needs: build-and-release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/npm-installs.yml
+    with:
+      release: true
+
+  publish-npm:
+    needs: test-npm
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -77,30 +78,10 @@ jobs:
         with:
           node-version: "24"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v7
         with:
-          bun-version: latest
-
-      - name: Download and verify the release binaries
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "$GITHUB_REF_NAME" --dir dist --pattern 'boci-*' --pattern SHA256SUMS
-          (cd dist && sha256sum --check SHA256SUMS)
-
-      - name: Pack and test direct execution and the Node fallback
-        run: |
-          bun run package:npm "$GITHUB_REF_NAME"
-          mkdir dist/tarballs
-          for dir in dist/npm/*; do
-            npm pack "./$dir" --pack-destination dist/tarballs
-          done
-          packages=(./dist/tarballs/boci-cli-*.tgz ./dist/tarballs/neves-boci-linux-x64-[0-9]*.tgz)
-          npm install --offline --no-audit --no-fund --prefix "$RUNNER_TEMP/native" "${packages[@]}"
-          cmp dist/boci-linux-x64 "$RUNNER_TEMP/native/node_modules/.bin/boci"
-          PATH="" "$RUNNER_TEMP/native/node_modules/.bin/boci" --version
-          npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/fallback" "${packages[@]}"
-          "$RUNNER_TEMP/fallback/node_modules/.bin/boci" --version
+          name: npm-packages
+          path: dist/tarballs
 
       - name: Publish native packages before the launcher
         env:

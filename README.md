@@ -8,7 +8,7 @@ Use your existing OCI profiles, commands, and scripts. The standalone binary sta
 
 ## Contents
 
-- [Installation](#installation) · [npm](#npm) · [mise](#mise) · [Other options](#other-installation-options)
+- [Installation](#installation) · [npm](#npm) · [Bun](#bun) · [mise](#mise) · [Other options](#other-installation-options)
 - [Quick start](#quick-start)
 - [Compatibility](#compatibility)
 - [Benchmarks](#benchmarks)
@@ -35,6 +35,22 @@ boci --version
 If you install with `--ignore-scripts` or your package manager blocks install scripts, a small Node.js launcher runs the same binary. Keep Node.js on your `PATH` in that case.
 
 Supported targets include Linux x64 and arm64 (glibc or musl), macOS x64 and arm64, and Windows x64. Keep optional dependencies enabled. If your npm configuration omits them, run `npm install -g --include=optional boci-cli`.
+
+### Bun
+
+Starting with **boci-cli 0.0.3**, Bun can install the native command without Node.js. The `--trust` flag lets the package’s install script link the executable for your platform.
+
+```sh
+bun install -g --trust boci-cli
+boci --version
+```
+
+Bun blocks the install script by default. To skip it and run the launcher with Bun, install locally and use `bun --bun run boci`.
+
+```sh
+bun add boci-cli
+bun --bun run boci --version
+```
 
 ### mise
 

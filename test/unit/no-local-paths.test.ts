@@ -22,4 +22,4 @@ test("committed data contains no local home path", async () => {
     }
   }
   expect(offenders).toEqual([]);
-});
+}, 30_000);

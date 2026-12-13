@@ -43,7 +43,11 @@ function resolveBinary() {
 // Run before npm generates Windows shims. Other managers may already have
 // generated shims that expect the Node fallback to remain in place.
 function install() {
-  if (!/^(npm|bun)\//.test(process.env.npm_config_user_agent)) return;
+  const agent = process.env.npm_config_user_agent;
+  // Bun on Windows records the script interpreter in its shim before this
+  // hook runs. Keep the script so the shim never feeds a PE binary to Bun.
+  if (agent?.startsWith("bun/") && process.platform === "win32") return;
+  if (!/^(npm|bun)\//.test(agent)) return;
   const binary = resolveBinary();
   const dir = mkdtempSync(join(__dirname, ".boci-"));
   try {

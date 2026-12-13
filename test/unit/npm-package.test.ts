@@ -166,7 +166,10 @@ test.skipIf(!node)(
         },
       });
       expect(trusted.exitCode).toBe(0);
-      expect((await stat(launcher)).size).toBe((await stat(executable)).size);
+      if (os === "win32")
+        expect(await Bun.file(launcher).text()).toBe(fallback);
+      else
+        expect((await stat(launcher)).size).toBe((await stat(executable)).size);
       await rm(launcher);
       await Bun.write(launcher, fallback);
       expect(install().exitCode).toBe(0);

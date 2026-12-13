@@ -38,7 +38,7 @@ Supported targets include Linux x64 and arm64 (glibc or musl), macOS x64 and arm
 
 ### Bun
 
-Starting with **boci-cli 0.0.3**, Bun can install the native command without Node.js. The `--trust` flag lets the package’s install script link the executable for your platform.
+Starting with **boci-cli 0.0.3**, Bun can install the native command without Node.js. The `--trust` flag lets the install script link the executable directly on Linux and macOS. On Windows, keep Bun on your `PATH` so its command shim can run the launcher.
 
 ```sh
 bun install -g --trust boci-cli

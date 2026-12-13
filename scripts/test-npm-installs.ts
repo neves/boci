@@ -64,11 +64,11 @@ const cmd = (command: string, ...args: string[]) =>
     ? [process.env.ComSpec ?? "cmd.exe", "/d", "/c", command, ...args]
     : [command, ...args];
 
-async function check(manager: "npm" | "bun", native: boolean) {
+async function check(manager: "npm" | "bun", scriptsEnabled: boolean) {
   const bun = manager === "bun";
-  const cwd = join(root, manager + (native ? "-native" : "-fallback"));
+  const cwd = join(root, manager + (scriptsEnabled ? "-native" : "-fallback"));
   console.log(
-    `Testing ${manager} ${native ? "native install" : "fallback"} (${target})`,
+    `Testing ${manager} ${scriptsEnabled ? "scripts enabled" : "fallback"} (${target})`,
   );
   await Bun.write(
     join(cwd, "package.json"),
@@ -94,7 +94,7 @@ async function check(manager: "npm" | "bun", native: boolean) {
     ? [
         process.execPath,
         "install",
-        ...(native ? ["-g", "--trust"] : []),
+        ...(scriptsEnabled ? ["-g", "--trust"] : []),
         pkg.name,
       ]
     : cmd(
@@ -103,7 +103,7 @@ async function check(manager: "npm" | "bun", native: boolean) {
         "-g",
         "--no-audit",
         "--no-fund",
-        ...(native ? ["--ignore-scripts=false"] : ["--ignore-scripts"]),
+        ...(scriptsEnabled ? ["--ignore-scripts=false"] : ["--ignore-scripts"]),
         pkg.name,
       );
   const proc = Bun.spawn([...install, "--registry", server.url.href], {
@@ -115,7 +115,7 @@ async function check(manager: "npm" | "bun", native: boolean) {
   assert.equal(await proc.exited, 0, "install failed");
 
   const base = bun
-    ? native
+    ? scriptsEnabled
       ? join(prefix, "install/global")
       : cwd
     : windows
@@ -130,30 +130,34 @@ async function check(manager: "npm" | "bun", native: boolean) {
       .update(await Bun.file(path).arrayBuffer())
       .digest("hex");
   assert.equal(await digest(selected), expected, "wrong platform binary");
-  if (native)
+  const direct = scriptsEnabled && !(windows && bun);
+  if (direct)
     assert.equal(await digest(launcher), expected, "launcher was not replaced");
   else
     assert((await Bun.file(launcher).text()).startsWith("#!/usr/bin/env node"));
 
   const bin = windows && !bun ? prefix : join(prefix, "bin");
-  const path = native ? bin : bin + delimiter + env.PATH;
-  if (native || bun)
+  // Bun's Windows shim runs the launcher with Bun when Node is absent.
+  const path = direct ? bin : bin + delimiter + env.PATH;
+  if (scriptsEnabled || bun)
     assert(!Bun.which("node", { PATH: path }), "unexpected Node.js on PATH");
   const command =
-    bun && !native
+    bun && !scriptsEnabled
       ? [process.execPath, "--bun", "run", "boci", "--version"]
       : windows && !bun
         ? cmd("boci.cmd", "--version")
         : [join(bin, binary), "--version"];
-  const result = Bun.spawnSync(command, {
-    cwd,
-    env: {
-      ...env,
-      PATH: path,
-    },
-  });
-  assert.equal(result.exitCode, 0, result.stderr.toString());
-  assert.equal(result.stdout.toString().trim(), REFERENCE_VERSION);
+  function verifyVersion(args: string[], searchPath: string) {
+    const result = Bun.spawnSync(args, {
+      cwd,
+      env: { ...env, PATH: searchPath },
+    });
+    assert.equal(result.exitCode, 0, result.stderr.toString());
+    assert.equal(result.stdout.toString().trim(), REFERENCE_VERSION);
+  }
+  if (scriptsEnabled)
+    verifyVersion([direct ? launcher : selected, "--version"], "");
+  verifyVersion(command, path);
 }
 
 try {

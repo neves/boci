@@ -9,15 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.3] - 2026-12-12
 
+### Added
+
+- Added 25 commands across seven services, including Compute Management instance pool refreshes, Big Data capacity reservations, Database key management, Data Safe audit trail deviations, GoldenGate AI Data Catalog Storage connections, Load Balancer ICMP configuration, and Recovery analytics.
+- Added options including `--vector-user-config` for autonomous database creation, `--detach-mode` for instance pool detachments, and `--opc-guardrail-metadata` for Generative AI chat.
+
 ### Changed
 
-- Updated the reference CLI to `oci-cli==3.98.0` and added parity coverage for 25 new commands across BDS, Compute Management, Data Safe, Database, GoldenGate, Load Balancer, and Recovery.
-- Removed `--migration-settings` from Oracle migration clone, create, and update commands and `--kms-key-id` from Fusion environment updates to match the reference CLI.
+- Updated the reference CLI from 3.96.3 to 3.98.0, covering all 9,397 commands across 175 OCI services. `boci --version` now prints `3.98.0`.
+
+### Removed
+
+- **Breaking change in [OCI CLI 3.97.1](https://github.com/oracle/oci-cli/releases/tag/v3.97.1).** Remove `--migration-settings` from scripts that use `database-migration migration clone-oracle-migration`, `create-oracle-migration`, or `update-oracle-migration`.
+- **Breaking change in [OCI CLI 3.98.0](https://github.com/oracle/oci-cli/releases/tag/v3.98.0).** Remove `--kms-key-id` from `fusion-apps fusion-environment update` commands.
 
 ### Fixed
 
-- Validate database patch actions before sending requests and resolve Object Storage namespace placeholders at request time.
-- Isolate case generator tests so they leave checked-in parity cases unchanged.
+- Fixed `db system update` to reject invalid patch actions before sending a request.
+- Fixed Object Storage endpoint resolution so namespace placeholders are filled in at request time.
+- Isolated case generator tests so they leave checked-in parity cases unchanged.
 
 ## [0.0.2] - 2026-11-26
 

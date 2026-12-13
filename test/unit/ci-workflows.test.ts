@@ -25,8 +25,9 @@ type Workflow = {
     push?: {
       branches?: string[];
       tags?: string[];
+      "paths-ignore"?: string[];
     };
-    pull_request?: unknown;
+    pull_request?: { "paths-ignore"?: string[] };
     workflow_dispatch?: unknown;
   };
   jobs?: Record<string, WorkflowJob>;
@@ -53,6 +54,38 @@ describe("GitHub Actions workflows", () => {
     const ci = parseWorkflow("ci.yml");
     expect(ci.on?.push?.branches).toContain("main");
     expect("pull_request" in (ci.on ?? {})).toBe(true);
+  });
+
+  test("CI skips documentation-only changes but verifies mixed changes and installers", () => {
+    const { push, pull_request } = parseWorkflow("ci.yml").on ?? {};
+    for (const event of [push, pull_request]) {
+      const ignored = (event?.["paths-ignore"] ?? []).map(
+        (path) => new Bun.Glob(path),
+      );
+      const runs = (...files: string[]) =>
+        files.some((file) => !ignored.some((glob) => glob.match(file)));
+      expect(
+        runs(
+          "README.md",
+          "CHANGELOG.md",
+          "site/index.html",
+          "docs/adr/example.md",
+        ),
+      ).toBe(false);
+      for (const file of [
+        "src/main.ts",
+        "test/unit/example.test.ts",
+        "spec/index.json",
+        "package.json",
+        "bun.lock",
+        ".github/workflows/ci.yml",
+        "site/install.sh",
+        "site/install.ps1",
+        "DIVERGENCES.md",
+      ]) {
+        expect(runs("README.md", file), file).toBe(true);
+      }
+    }
   });
 
   test("ci.yml runs verify across ubuntu-latest, macos-latest, and windows-latest", () => {

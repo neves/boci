@@ -185,4 +185,4 @@ Bun compiles TypeScript into one self-contained executable that starts in millis
 Most of it is the Bun runtime, which every compiled Bun app embeds. The command data for all 9,397 commands adds only 3.3 MB compressed. It's still one file, under a fifth of the size of the Python install, with nothing else to set up.
 
 **Which oci version does boci match?**
-oci-cli 3.98.0. Moving to a newer oci release regenerates the command data and shows exactly what changed.
+boci 0.0.3 matches OCI CLI 3.98.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.98.0`. See the [0.0.3 changelog](CHANGELOG.md#003---2026-12-12) for new commands and removed flags.

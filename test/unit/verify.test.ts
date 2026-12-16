@@ -132,8 +132,16 @@ describe("verify-lib change classification", () => {
       expect(plan.mode).toBe("none");
       expect(plan.needsBuild).toBe(false);
       expect(plan.allUnitTests).toBe(false);
-      expect(plan.unitFiles).toEqual([]);
+      expect(plan.unitFiles).toEqual([
+        "test/unit/agent-instructions.test.ts",
+        "test/unit/agent-skills.test.ts",
+      ]);
     }
+    const readmeOnly = planVerification(["README.md"], {
+      hasResultsFile: false,
+    });
+    expect(readmeOnly.mode).toBe("none");
+    expect(readmeOnly.unitFiles).toEqual([]);
   });
 
   test("explicit full and no diff select everything; an unknown file escalates to sample with all unit tests", () => {

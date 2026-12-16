@@ -148,6 +148,9 @@ describe("agent guide and on-demand skills", () => {
     expect(plan.mode).toBe("none");
     expect(plan.needsBuild).toBe(false);
     expect(plan.allUnitTests).toBe(false);
-    expect(plan.unitFiles).toEqual(["test/unit/agent-skills.test.ts"]);
+    expect(plan.unitFiles).toEqual([
+      "test/unit/agent-instructions.test.ts",
+      "test/unit/agent-skills.test.ts",
+    ]);
   });
 });

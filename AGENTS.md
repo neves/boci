@@ -13,6 +13,10 @@ needs (agents without skill discovery: follow the relative link):
 - Differential fuzzing, promoting a finding:
   [fuzzing](.agents/skills/fuzzing/SKILL.md)
 
+Guidance edits are regression-checked offline (routing, referenced commands,
+conflicting permissions) per
+[agent instruction evaluations](docs/agent-instruction-evaluations.md).
+
 ## Ground rules
 
 - The Reference CLI is `oci-cli==3.98.0` on Python 3.12, installed with `uv tool install --python 3.12 oci-cli==3.98.0`. Its behavior defines correct. Never "improve" on it.

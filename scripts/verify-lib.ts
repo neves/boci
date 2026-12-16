@@ -299,8 +299,16 @@ export function planVerification(
       if (file.startsWith("bench/results/")) {
         addUnit("test/unit/no-local-paths.test.ts");
       }
-      if (file.startsWith(".agents/")) {
-        addUnit("test/unit/agent-skills.test.ts");
+      if (
+        file.startsWith(".agents/") ||
+        file === "AGENTS.md" ||
+        file === "CLAUDE.md" ||
+        file === "docs/agent-instruction-evaluations.md"
+      ) {
+        addUnit(
+          "test/unit/agent-instructions.test.ts",
+          "test/unit/agent-skills.test.ts",
+        );
       }
       continue;
     }

@@ -31,9 +31,10 @@ type Workflow = {
     push?: {
       branches?: string[];
       tags?: string[];
+      paths?: string[];
       "paths-ignore"?: string[];
     };
-    pull_request?: { "paths-ignore"?: string[] };
+    pull_request?: { paths?: string[]; "paths-ignore"?: string[] };
     workflow_dispatch?: unknown;
   };
   jobs?: Record<string, WorkflowJob>;
@@ -92,6 +93,42 @@ describe("GitHub Actions workflows", () => {
         expect(runs("README.md", file), file).toBe(true);
       }
     }
+  });
+
+  test("guidance-only changes run the focused agent-guidance workflow, unrelated docs run neither", () => {
+    const guidance = parseWorkflow("agent-guidance.yml");
+    const main = parseWorkflow("ci.yml");
+    const matches = (patterns: string[] | undefined, file: string) =>
+      (patterns ?? []).some((pattern) => new Bun.Glob(pattern).match(file));
+    for (const event of ["push", "pull_request"] as const) {
+      const focused = (file: string) =>
+        matches(guidance.on?.[event]?.paths, file);
+      const mainRuns = (file: string) =>
+        !matches(main.on?.[event]?.["paths-ignore"], file);
+      for (const file of [
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".agents/skills/fuzzing/SKILL.md",
+        "docs/agent-instruction-evaluations.md",
+      ]) {
+        expect(focused(file), `${event} focused: ${file}`).toBe(true);
+        expect(mainRuns(file), `${event} main skipped: ${file}`).toBe(false);
+      }
+      for (const file of ["README.md", "CHANGELOG.md", "docs/adr/example.md"]) {
+        expect(focused(file), `${event} focused skipped: ${file}`).toBe(false);
+        expect(mainRuns(file), `${event} main skipped: ${file}`).toBe(false);
+      }
+      expect(mainRuns("src/main.ts"), `${event} main: src`).toBe(true);
+    }
+    expect(guidance.on?.push?.branches).toContain("main");
+    const steps = guidance.jobs?.["agent-instructions"]?.steps ?? [];
+    const run = steps.map((step) => step.run ?? "").join("\n");
+    expect(run).toContain("test/unit/agent-instructions.test.ts");
+    expect(run).toContain("test/unit/agent-skills.test.ts");
+    expect(run).toContain("test/unit/ci-workflows.test.ts");
+    expect(JSON.stringify(steps)).not.toContain("secrets.");
+    expect(run).not.toContain("parity:live");
+    expect(run).not.toContain("BOCI_LIVE");
   });
 
   test("ci.yml runs verify across ubuntu-latest, macos-26-intel, and windows-latest", () => {

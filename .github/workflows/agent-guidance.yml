@@ -1,0 +1,43 @@
+name: Agent guidance
+
+# Focused routing for guidance-only edits: AGENTS.md/CLAUDE.md and
+# .agents/**/*.md are paths-ignored by the main CI workflow, so without this
+# workflow a broken route, renamed command or conflicting permission in the
+# agent guidance would merge unchecked. Offline only: no model, credentials
+# or Ladder iteration. Unrelated documentation stays excluded everywhere.
+on:
+  push:
+    branches:
+      - main
+    paths: &guidance
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - ".agents/**"
+      - "docs/agent-instruction-evaluations.md"
+      - "test/unit/agent-instructions.test.ts"
+      - "test/unit/agent-skills.test.ts"
+      - "test/unit/ci-workflows.test.ts"
+      - ".github/workflows/agent-guidance.yml"
+      - ".github/workflows/ci.yml"
+      - "package.json"
+  pull_request:
+    paths: *guidance
+
+permissions:
+  contents: read
+
+jobs:
+  agent-instructions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - run: >-
+          bun test test/unit/agent-instructions.test.ts
+          test/unit/agent-skills.test.ts test/unit/ci-workflows.test.ts

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { REFERENCE_VERSION } from "../../src/core/version.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isLiveOptIn, requireLiveProfile } from "../harness/live-opt-in.ts";
 import { RECORDINGS_DIR, recordLive, scrub } from "../harness/record.ts";
 
 const profile = Bun.env.BOCI_TEST_PROFILE;
@@ -31,7 +32,11 @@ function profileValue(config: string, name: string, key: string): string {
   return value;
 }
 
-async function taggedBucket(namespace: string, name: string): Promise<boolean> {
+async function taggedBucket(
+  namespace: string,
+  name: string,
+  profile: string,
+): Promise<boolean> {
   const run = await recordLive(
     [
       "os",
@@ -43,7 +48,7 @@ async function taggedBucket(namespace: string, name: string): Promise<boolean> {
       name,
       "--no-retry",
     ],
-    profile!,
+    profile,
   );
   if (run.exitCode !== 0) return false;
   const bucket = JSON.parse(run.stdout) as {
@@ -52,8 +57,12 @@ async function taggedBucket(namespace: string, name: string): Promise<boolean> {
   return bucket.data?.["freeform-tags"]?.["boci-parity"] === "true";
 }
 
-async function deleteTaggedBucket(namespace: string, name: string) {
-  if (!(await taggedBucket(namespace, name))) return;
+async function deleteTaggedBucket(
+  namespace: string,
+  name: string,
+  profile: string,
+) {
+  if (!(await taggedBucket(namespace, name, profile))) return;
   const run = await recordLive(
     [
       "os",
@@ -66,20 +75,21 @@ async function deleteTaggedBucket(namespace: string, name: string) {
       "--force",
       "--no-retry",
     ],
-    profile!,
+    profile,
   );
   expect(run.exitCode).toBe(0);
 }
 
-// Live: runs only via `bun run parity:live` (BOCI_LIVE=1). Bun auto-loads .env.test
-// under `bun test`, so the profile alone must not enable network calls.
-test.skipIf(!Bun.env.BOCI_LIVE)(
+// Live: runs only via `bun run parity:live` (exact BOCI_LIVE=1). Bun auto-loads
+// .env.test under `bun test`, so the profile alone, or BOCI_LIVE=0/false, must
+// not enable network calls.
+test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
   "curated live list/get recordings",
   async () => {
-    if (!profile) throw new Error("BOCI_TEST_PROFILE must be set in .env.test");
+    const liveProfile = requireLiveProfile(profile);
     const config = await Bun.file(join(homedir(), ".oci", "config")).text();
     const section =
-      config.split(/^\[/m).find((s) => s.startsWith(`${profile}]`)) ?? "";
+      config.split(/^\[/m).find((s) => s.startsWith(`${liveProfile}]`)) ?? "";
     const fingerprint = /^fingerprint\s*=\s*(\S+)/m.exec(section)?.[1];
 
     // Region enumeration is tenant independent. The get is targeted at OCI's
@@ -88,7 +98,7 @@ test.skipIf(!Bun.env.BOCI_LIVE)(
 
     // Discover and scrub namespace using an approved live read before recording
     // any command that could include it in headers or payloads.
-    const ns = await recordLive(["os", "ns", "get"], profile);
+    const ns = await recordLive(["os", "ns", "get"], liveProfile);
     expect(ns.exitCode).toBe(0);
     const namespace = (JSON.parse(ns.stdout) as { data: string }).data;
     const recordings = [
@@ -96,7 +106,7 @@ test.skipIf(!Bun.env.BOCI_LIVE)(
       { id: "os-ns-get", argv: ["os", "ns", "get"] },
     ];
     for (const { id, argv } of recordings) {
-      const run = await recordLive([...argv], profile);
+      const run = await recordLive([...argv], liveProfile);
       expect(run.exitCode).toBe(0);
       const text = scrub(
         JSON.stringify(
@@ -118,15 +128,15 @@ test.skipIf(!Bun.env.BOCI_LIVE)(
   },
 );
 
-test.skipIf(!Bun.env.BOCI_LIVE)(
+test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
   "boci creates a tagged Always-Free bucket in the root compartment and cleans it up",
   async () => {
-    if (!profile) throw new Error("BOCI_TEST_PROFILE must be set in .env.test");
+    const liveProfile = requireLiveProfile(profile);
     const config = await Bun.file(join(homedir(), ".oci", "config")).text();
-    const compartmentId = profileValue(config, profile, "tenancy");
+    const compartmentId = profileValue(config, liveProfile, "tenancy");
     const namespaceRun = await recordLive(
       ["os", "ns", "get", "--no-retry"],
-      profile,
+      liveProfile,
     );
     expect(namespaceRun.exitCode).toBe(0);
     const namespace = (JSON.parse(namespaceRun.stdout) as { data: string })
@@ -147,13 +157,13 @@ test.skipIf(!Bun.env.BOCI_LIVE)(
         "--freeform-tags",
         JSON.stringify(TEST_TAG),
         "--profile",
-        profile,
+        liveProfile,
         "--no-retry",
       ]);
       expect(created.exitCode, created.stderr).toBe(0);
-      expect(await taggedBucket(namespace, name)).toBe(true);
+      expect(await taggedBucket(namespace, name, liveProfile)).toBe(true);
     } finally {
-      await deleteTaggedBucket(namespace, name);
+      await deleteTaggedBucket(namespace, name, liveProfile);
     }
   },
   60_000,

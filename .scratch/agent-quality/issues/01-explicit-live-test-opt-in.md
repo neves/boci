@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — exact `BOCI_LIVE=1` gate (`test/harness/live-opt-in.ts`) on both live registrations; 0/false/profile-alone skip both, missing profile errors before I/O.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Only the exact token enables the fake callback, with or without an inherited profile.
-- [ ] Both registrations use the same gate and a missing profile still stops execution before I/O.
-- [ ] The default test process never reads real OCI files or runs the Reference CLI.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Only the exact token enables the fake callback, with or without an inherited profile.
+- [x] Both registrations use the same gate and a missing profile still stops execution before I/O.
+- [x] The default test process never reads real OCI files or runs the Reference CLI.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

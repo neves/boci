@@ -105,6 +105,12 @@ const steps: Step[] = [
   // Always, even for a scoped change: a new runtime package or OCI SDK
   // import must fail offline verification (ADR 0002).
   { name: "runtime-deps", cmd: ["bun", "scripts/runtime-dependencies.ts"] },
+  // Always, even for a scoped change: a generic utility (src/utils) must
+  // not gain a dependency on boci logic, however the edit is classified.
+  {
+    name: "generic-utils",
+    cmd: ["bun", "scripts/generic-utility-boundaries.ts"],
+  },
 ];
 
 if (plan.needsBuild) {

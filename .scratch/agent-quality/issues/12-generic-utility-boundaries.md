@@ -4,7 +4,7 @@
 
 **Blocked by:** 11 — Isolate generic permission helpers from boci-specific behavior
 
-**Status:** ready-for-agent
+**Status:** done — added scripts/generic-utility-boundaries.ts (reusing the runtime-dependencies module-load scanner) as an always-on verify step plus verify-lib selection of its unit test on src/utils edits; failing example first: sibling barrel re-exporting ../lib/posixMode.ts (module missing, then edge diagnostic), rerun 6/6 generic utility boundary tests pass and real tree clean; Windows separators covered synthetically on Linux (no Windows host here), mise lint unavailable so the pinned bun canary lint was used (0 problems).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Fixtures for each disallowed layer fail, including the previous permission dependency.
-- [ ] Allowed utilities, built-ins and package imports pass. Path normalization cannot evade the test.
-- [ ] The full generic tree passes without per-file exceptions.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Fixtures for each disallowed layer fail, including the previous permission dependency.
+- [x] Allowed utilities, built-ins and package imports pass. Path normalization cannot evade the test.
+- [x] The full generic tree passes without per-file exceptions.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

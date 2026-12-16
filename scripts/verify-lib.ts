@@ -495,6 +495,11 @@ export function planVerification(
       needsBuild = true;
       mode = maxMode(mode, "sample");
       addUnit(...findTransitiveUnitTests(file, reverseImports));
+      if (file.startsWith("src/utils/")) {
+        // The boundary test scans the tree from disk rather than importing
+        // the utility, so reverse imports alone would not select it.
+        addUnit("test/unit/generic-utility-boundaries.test.ts");
+      }
       if (file === "src/main.ts") {
         addUnit("test/unit/skeleton.test.ts", "test/unit/version.test.ts");
       } else if (file === "src/core/cli.ts") {

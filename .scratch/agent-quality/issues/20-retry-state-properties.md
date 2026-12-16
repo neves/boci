@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — independent trace oracle + bounded offline matrix in test/unit/operation.test.ts (399 HTTP sequences length≤3 at --max-retries 3, transport sequences via injected fetch, flag limits, replay); exact backoff schedule not reference-verified so waits are checked for count/placement/positivity/monotonicity only, and 501 remains uncovered; mise lint unavailable on this platform (age-encrypted NPM_TOKEN), ran the pinned bun canary lint directly (0 problems).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] The oracle catches both negative controls and the implementation matches the bounded matrix.
-- [ ] No attempt follows success or a terminal response. Disabled retries send once and do not sleep.
-- [ ] Tests use local fakes, deterministic ordering and no real backoff. Existing retry examples still pass.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] The oracle catches both negative controls and the implementation matches the bounded matrix.
+- [x] No attempt follows success or a terminal response. Disabled retries send once and do not sleep.
+- [x] Tests use local fakes, deterministic ordering and no real backoff. Existing retry examples still pass.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

@@ -618,3 +618,370 @@ test("encodes repeated multi/csv query params, wire quote_plus, boolean headers,
   expect(req.headers["is-dry-run"]).toBe("True");
   expect(req.headers["x-list"]).toBe("h1,h2");
 });
+
+type RetryToken =
+  "ok" | "429" | "503" | "404" | "409" | "409-state" | "409-lock" | "transport";
+
+const RETRYABLE_TOKENS: ReadonlySet<RetryToken> = new Set([
+  "429",
+  "503",
+  "409-state",
+  "409-lock",
+  "transport",
+]);
+
+const TOKEN_FINAL: Record<RetryToken, string> = {
+  ok: "200",
+  "429": "429",
+  "503": "503",
+  "404": "404",
+  "409": "409:Conflict",
+  "409-state": "409:IncorrectState",
+  "409-lock": "409:LockConflict",
+  transport: "error:RequestException",
+};
+
+const TOKEN_REPLY: Record<
+  Exclude<RetryToken, "transport">,
+  { status: number; body: unknown }
+> = {
+  ok: { status: 200, body: { items: [] } },
+  "429": { status: 429, body: {} },
+  "503": { status: 503, body: {} },
+  "404": { status: 404, body: {} },
+  "409": { status: 409, body: { code: "Conflict" } },
+  "409-state": { status: 409, body: { code: "IncorrectState" } },
+  "409-lock": { status: 409, body: { code: "LockConflict" } },
+};
+
+type RetryTrace = {
+  attempts: number;
+  final: string;
+  waits: number[];
+  identities: string[];
+};
+
+type RetryFlags = {
+  maxAttempts: number;
+  rootValues: Record<string, unknown>;
+  label: string;
+};
+
+const RETRY_DEFAULT: RetryFlags = {
+  maxAttempts: 8,
+  rootValues: {},
+  label: "default",
+};
+const RETRY_DISABLED: RetryFlags = {
+  maxAttempts: 1,
+  rootValues: { no_retry: true },
+  label: "--no-retry",
+};
+const retryCap = (n: number): RetryFlags => ({
+  maxAttempts: n,
+  rootValues: { max_retries: n },
+  label: `--max-retries ${n}`,
+});
+
+function expectedRetryTrace(
+  sequence: RetryToken[],
+  flags: RetryFlags,
+): RetryTrace {
+  let attempts = 0;
+  let final = "";
+  while (attempts < flags.maxAttempts) {
+    const token = sequence[Math.min(attempts, sequence.length - 1)]!;
+    attempts++;
+    final = TOKEN_FINAL[token];
+    if (!RETRYABLE_TOKENS.has(token)) break;
+  }
+  const retriesHeader = flags.rootValues.no_retry === true ? "absent" : "true";
+  const identity = `GET /v1/things?compartmentId=c1 synthetic-retry-request ${retriesHeader}`;
+  return {
+    attempts,
+    final,
+    waits: Array.from({ length: attempts - 1 }, () => 0),
+    identities: Array.from({ length: attempts }, () => identity),
+  };
+}
+
+function firstRetryTraceDifference(
+  expected: RetryTrace,
+  observed: RetryTrace,
+): string | undefined {
+  if (observed.attempts !== expected.attempts) {
+    return (
+      `attempt ${Math.min(expected.attempts, observed.attempts) + 1}: ` +
+      `expected ${expected.attempts} attempts, observed ${observed.attempts}`
+    );
+  }
+  if (observed.final !== expected.final) {
+    return `final transition: expected ${expected.final}, observed ${observed.final}`;
+  }
+  if (observed.waits.length !== expected.waits.length) {
+    return (
+      `waits between attempts: expected ${expected.waits.length}, ` +
+      `observed ${observed.waits.length}`
+    );
+  }
+  for (const [index, wait] of observed.waits.entries()) {
+    if (!(wait > 0) || (index > 0 && wait < observed.waits[index - 1]!)) {
+      return `wait ${index + 1}: expected a positive non-decreasing wait, observed ${wait}`;
+    }
+  }
+  for (const [index, identity] of observed.identities.entries()) {
+    if (identity !== expected.identities[index]) {
+      return (
+        `attempt ${index + 1} identity: expected ${expected.identities[index]}, ` +
+        `observed ${identity}`
+      );
+    }
+  }
+  return undefined;
+}
+
+async function settleRetryCall(
+  io: Invocation,
+  endpoint: string,
+  rootValues: Record<string, unknown>,
+  err: string[],
+): Promise<string> {
+  try {
+    const result = await callOperation(
+      io,
+      call(endpoint, { compartment_id: "c1" }, rootValues),
+    );
+    let code: unknown;
+    try {
+      code = (JSON.parse(result.raw) as { code?: unknown }).code;
+    } catch {
+      code = undefined;
+    }
+    return typeof code === "string"
+      ? `${result.response.status}:${code}`
+      : String(result.response.status);
+  } catch (e) {
+    if (e instanceof Exit && err.join("").includes("RequestException:")) {
+      return "error:RequestException";
+    }
+    throw e;
+  }
+}
+
+function observedWaits(): number[] {
+  return sleep.mock.calls.map((args) => Number(args[0]));
+}
+
+async function runRetrySequence(
+  sequence: RetryToken[],
+  flags: RetryFlags,
+): Promise<RetryTrace> {
+  sleep.mockClear();
+  const random = spyOn(Math, "random").mockReturnValue(0);
+  const { io, err } = invocation();
+  const rootValues = {
+    request_id: "synthetic-retry-request",
+    ...flags.rootValues,
+  };
+  try {
+    if (sequence.includes("transport")) {
+      const identities: string[] = [];
+      let served = 0;
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ) => {
+        const headers = new Headers(init?.headers);
+        const url = new URL(String(input));
+        identities.push(
+          `${init?.method ?? "GET"} ${url.pathname}${url.search} ` +
+            `${headers.get("opc-client-request-id")} ` +
+            `${headers.get("opc-client-retries") ?? "absent"}`,
+        );
+        const token = sequence[Math.min(served++, sequence.length - 1)]!;
+        if (token === "transport") {
+          throw Object.assign(new TypeError("synthetic connection refused"), {
+            code: "ECONNREFUSED",
+          });
+        }
+        const reply = TOKEN_REPLY[token];
+        return new Response(JSON.stringify(reply.body), {
+          status: reply.status,
+          headers: { "content-type": "application/json" },
+        });
+      }) as typeof fetch;
+      try {
+        const final = await settleRetryCall(
+          io,
+          "http://127.0.0.1:9",
+          rootValues,
+          err,
+        );
+        return {
+          attempts: identities.length,
+          final,
+          waits: observedWaits(),
+          identities,
+        };
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    }
+    const fake = startFakeEndpoint(
+      sequence.map(
+        (token) => TOKEN_REPLY[token as Exclude<RetryToken, "transport">],
+      ),
+    );
+    try {
+      const final = await settleRetryCall(io, fake.url, rootValues, err);
+      return {
+        attempts: fake.requests.length,
+        final,
+        waits: observedWaits(),
+        identities: fake.requests.map(
+          (request) =>
+            `${request.method} ${request.path}?${request.rawQuery} ` +
+            `${request.headers["opc-client-request-id"]} ` +
+            `${request.headers["opc-client-retries"] ?? "absent"}`,
+        ),
+      };
+    } finally {
+      fake[Symbol.dispose]();
+    }
+  } finally {
+    random.mockRestore();
+  }
+}
+
+async function expectRetryTrace(
+  sequence: RetryToken[],
+  flags: RetryFlags,
+): Promise<RetryTrace> {
+  const expected = expectedRetryTrace(sequence, flags);
+  const observed = await runRetrySequence(sequence, flags);
+  const difference = firstRetryTraceDifference(expected, observed);
+  if (difference !== undefined) {
+    throw new Error(
+      `retry trace mismatch sequence=${sequence.join(">")} flags=${flags.label} ` +
+        `first difference: ${difference}; expected=${JSON.stringify(expected)} ` +
+        `observed=${JSON.stringify(observed)}`,
+    );
+  }
+  return observed;
+}
+
+function* boundedSequences(
+  tokens: RetryToken[],
+  maxLength: number,
+): Generator<RetryToken[]> {
+  for (let length = 1; length <= maxLength; length++) {
+    yield* sequencesOfLength(tokens, length);
+  }
+}
+
+function* sequencesOfLength(
+  tokens: RetryToken[],
+  length: number,
+): Generator<RetryToken[]> {
+  if (length === 0) {
+    yield [];
+    return;
+  }
+  for (const token of tokens) {
+    for (const rest of sequencesOfLength(tokens, length - 1)) {
+      yield [token, ...rest];
+    }
+  }
+}
+
+test("retry properties: oracle rejects an extra attempt after success and a one-attempt overflow", () => {
+  const afterSuccess = expectedRetryTrace(["ok"], retryCap(3));
+  const extraAttempt: RetryTrace = {
+    ...afterSuccess,
+    attempts: 2,
+    waits: [1000],
+    identities: [...afterSuccess.identities, afterSuccess.identities[0]!],
+  };
+  expect(firstRetryTraceDifference(afterSuccess, extraAttempt)).toContain(
+    "expected 1 attempts, observed 2",
+  );
+
+  const exhausted = expectedRetryTrace(["503"], retryCap(2));
+  const overflow: RetryTrace = {
+    ...exhausted,
+    attempts: 3,
+    waits: [1000, 2000, 4000],
+    identities: [...exhausted.identities, exhausted.identities[0]!],
+  };
+  expect(firstRetryTraceDifference(exhausted, overflow)).toContain(
+    "expected 2 attempts, observed 3",
+  );
+});
+
+test("retry properties: bounded response matrix matches the trace oracle", async () => {
+  const tokens: RetryToken[] = [
+    "ok",
+    "429",
+    "503",
+    "404",
+    "409",
+    "409-state",
+    "409-lock",
+  ];
+  for (const sequence of boundedSequences(tokens, 3)) {
+    await expectRetryTrace(sequence, retryCap(3));
+  }
+});
+
+test("retry properties: flag limits cap attempts and disabled retries never sleep", async () => {
+  await expectRetryTrace(["503"], RETRY_DEFAULT);
+  await expectRetryTrace(["429", "503", "ok"], RETRY_DEFAULT);
+  await expectRetryTrace(["409-lock", "ok"], RETRY_DEFAULT);
+  await expectRetryTrace(["404", "ok"], RETRY_DEFAULT);
+  await expectRetryTrace(["503"], retryCap(2));
+  await expectRetryTrace(["503", "429", "ok"], retryCap(2));
+  await expectRetryTrace(["503", "ok"], retryCap(1));
+  for (const sequence of [
+    ["503", "ok"],
+    ["429", "ok"],
+    ["409-state", "ok"],
+    ["ok"],
+    ["404"],
+  ] as RetryToken[][]) {
+    const observed = await expectRetryTrace(sequence, RETRY_DISABLED);
+    expect(observed.attempts).toBe(1);
+    expect(observed.waits).toEqual([]);
+  }
+});
+
+test("retry properties: transport failures retry, exhaust and honor --no-retry", async () => {
+  for (const sequence of boundedSequences(["transport", "ok", "503"], 3)) {
+    await expectRetryTrace(sequence, retryCap(3));
+  }
+  await expectRetryTrace(["transport"], retryCap(2));
+  await expectRetryTrace(["transport", "transport", "ok"], RETRY_DEFAULT);
+  const disabled = await expectRetryTrace(["transport", "ok"], RETRY_DISABLED);
+  expect(disabled.attempts).toBe(1);
+  expect(disabled.waits).toEqual([]);
+  expect(disabled.final).toBe("error:RequestException");
+});
+
+test("retry properties: exhausted and recovered traces replay identically", async () => {
+  const exhausted: [RetryToken[], RetryFlags] = [["503"], retryCap(3)];
+  const recovered: [RetryToken[], RetryFlags] = [
+    ["429", "503", "ok"],
+    RETRY_DEFAULT,
+  ];
+  const transportRecovered: [RetryToken[], RetryFlags] = [
+    ["transport", "ok"],
+    RETRY_DEFAULT,
+  ];
+  for (const [sequence, flags] of [exhausted, recovered, transportRecovered]) {
+    const first = await expectRetryTrace(sequence, flags);
+    const second = await expectRetryTrace(sequence, flags);
+    expect(second).toEqual(first);
+    expect(second.attempts).toBe(first.attempts);
+    expect(second.waits).toEqual(first.waits);
+  }
+});

@@ -335,6 +335,47 @@ test("--all with --limit is a usage error before any request (unless limit is 0)
   expect(fake.requests).toHaveLength(1);
 });
 
+test("pagination properties: --all replays an empty intermediate page before a nonempty final page", async () => {
+  using fake = startFakeEndpoint([
+    { headers: { "opc-next-page": "p2" }, body: { items: [{ id: "a" }] } },
+    { headers: { "opc-next-page": "p3" }, body: { items: [] } },
+    { body: { items: [{ id: "b" }, { id: "b" }] } },
+  ]);
+  const { io } = invocation();
+  const result = await callOperation(
+    io,
+    call(fake.url, { all_pages: true, page_size: 2 }),
+  );
+  expect(result.pageItems).toEqual([{ id: "a" }, { id: "b" }, { id: "b" }]);
+  expect(fake.requests.map((r) => r.rawQuery)).toEqual([
+    "limit=2",
+    "limit=2&page=p2",
+    "limit=2&page=p3",
+  ]);
+});
+
+test("pagination properties: --all with a positive --limit fails before any request, zero is allowed", async () => {
+  using fake = startFakeEndpoint([
+    { headers: { "opc-next-page": "p2" }, body: { items: [{ id: "a" }] } },
+    { body: { items: [{ id: "b" }] } },
+  ]);
+  const { io, err } = invocation();
+  const thrown = await callOperation(
+    io,
+    call(fake.url, { all_pages: true, limit: 1 }),
+  ).catch((e: unknown) => e);
+  expect(thrown).toBeInstanceOf(Exit);
+  expect(err.join("")).toContain("--all option you cannot provide the --limit");
+  expect(fake.requests).toHaveLength(0);
+
+  const result = await callOperation(
+    io,
+    call(fake.url, { all_pages: true, limit: 0 }),
+  );
+  expect(result.pageItems).toEqual([{ id: "a" }, { id: "b" }]);
+  expect(fake.requests.map((r) => r.rawQuery)).toEqual(["", "page=p2"]);
+});
+
 test("sortByRequiresAd rejects --sort-by without --availability-domain or --all", async () => {
   using fake = startFakeEndpoint();
   const command = {

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — trace oracle + seeded offline matrix in test/unit/pagination.test.ts (24 seeds × modes/limits/shapes, explicit empty/duplicate/boundary chains, error pages, sentinel cap, replay) plus callOperation empty-intermediate and --all/--limit cases in test/unit/operation.test.ts; before: `-t pagination properties` matched 0 tests, after: 7 pass; Reference CLI not installed and mise lint unavailable on this platform (age-encrypted NPM_TOKEN), ran pinned bun canary lint directly (0 problems), all checks offline/synthetic.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Negative controls detect each missing, duplicate or misdirected page request.
-- [ ] Reported items and request order agree with the model for all selected limits and collection shapes.
-- [ ] Invalid combinations fail before requests where specified. An extra fetch fails immediately without hanging.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Negative controls detect each missing, duplicate or misdirected page request.
+- [x] Reported items and request order agree with the model for all selected limits and collection shapes.
+- [x] Invalid combinations fail before requests where specified. An extra fetch fails immediately without hanging.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

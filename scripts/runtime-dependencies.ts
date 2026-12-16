@@ -314,6 +314,17 @@ export type SourceToken = {
 };
 type Token = SourceToken;
 
+/** A real comment token: inner text (no delimiters) and source span. */
+export type SourceComment = {
+  kind: "line" | "block";
+  text: string;
+  line: number;
+  endLine: number;
+  /** Offsets of the whole comment, delimiters included. */
+  start: number;
+  end: number;
+};
+
 const REGEX_AFTER_ID = new Set([
   "return",
   "typeof",
@@ -371,7 +382,7 @@ function cookEscape(text: string, i: number): [string, number] {
   return [c, i + 1];
 }
 
-function tokenize(text: string): Token[] {
+function tokenize(text: string, comments?: SourceComment[]): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   let line = 1;
@@ -437,16 +448,37 @@ function tokenize(text: string): Token[] {
       continue;
     }
     if (c === "/" && text[i + 1] === "/") {
+      const start = i;
+      i += 2;
       while (i < text.length && text[i] !== "\n") i++;
+      comments?.push({
+        kind: "line",
+        text: text.slice(start + 2, i),
+        line,
+        endLine: line,
+        start,
+        end: i,
+      });
       continue;
     }
     if (c === "/" && text[i + 1] === "*") {
+      const start = i;
+      const startLine = line;
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
         if (text[i] === "\n") line++;
         i++;
       }
+      const innerEnd = i;
       i = Math.min(i + 2, text.length);
+      comments?.push({
+        kind: "block",
+        text: text.slice(start + 2, innerEnd),
+        line: startLine,
+        endLine: line,
+        start,
+        end: i,
+      });
       continue;
     }
     if (c === '"' || c === "'") {
@@ -572,6 +604,18 @@ function tokenize(text: string): Token[] {
  */
 export function tokenizeSource(text: string): SourceToken[] {
   return tokenize(text);
+}
+
+/**
+ * Every real comment token in source order, using the same scan as
+ * tokenizeSource: comment-like text inside strings, template literals and
+ * regex literals is not a comment. Shared with the suppression policy
+ * (scripts/suppressions.ts), which classifies directive comments.
+ */
+export function scanSourceComments(text: string): SourceComment[] {
+  const comments: SourceComment[] = [];
+  tokenize(text, comments);
+  return comments;
 }
 
 export function scanModuleLoads(text: string): {

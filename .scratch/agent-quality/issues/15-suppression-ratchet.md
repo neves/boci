@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — suppression ratchet in scripts/suppressions.ts (verify step + reviewed baseline of the 5 legacy eslint-disable-next-line directives; justified expected errors only in test/type-fixtures/). Failing example first: `bun test test/unit -t 'suppression policy'` failed (module missing), rerun 8 pass incl. isolated stale-fixture TS2578; bun check clean; mise lint unavailable here (age-encrypted token), same pinned bun canary lint run directly, 0 problems.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] New broad or inline suppressions are rejected with location and directive.
-- [ ] A justified negative test passes while a stale expected error fails. Text literals are unaffected.
-- [ ] Existing exceptions cannot silently expand and removal is reflected in the reviewed inventory.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] New broad or inline suppressions are rejected with location and directive.
+- [x] A justified negative test passes while a stale expected error fails. Text literals are unaffected.
+- [x] Existing exceptions cannot silently expand and removal is reflected in the reviewed inventory.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

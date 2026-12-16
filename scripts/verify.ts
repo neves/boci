@@ -125,6 +125,13 @@ const steps: Step[] = [
     name: "unsafe-assertions",
     cmd: ["bun", "scripts/unsafe-assertions.ts"],
   },
+  // Always, even for a scoped change: a new compiler/lint bypass directive
+  // must fail offline verification against the reviewed baseline
+  // inventory, however the edit is classified.
+  {
+    name: "suppressions",
+    cmd: ["bun", "scripts/suppressions.ts"],
+  },
 ];
 
 if (plan.needsBuild) {

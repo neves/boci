@@ -3,8 +3,15 @@
 // invocation through both the Reference CLI and boci and compares everything observable.
 // Everything here is pure and seeded, so a (seed, key, iteration) triple always rebuilds
 // the same Parity case.
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import type { Reply } from "../test/harness/fake-endpoint.ts";
-import type { ParityCase } from "../test/harness/cases.ts";
+import {
+  caseHash,
+  type Golden,
+  type ParityCase,
+} from "../test/harness/cases.ts";
+import type { NormalizedRun } from "../test/harness/compare.ts";
 
 export type Rng = {
   next(): number;
@@ -39,6 +46,8 @@ export type SpecParam = {
   kind?: string;
   name: string;
   opts?: string[];
+  /** Click's paired-boolean spellings (`--x` in opts, `--no-x` here). */
+  secondaryOpts?: string[];
   type?: string;
   typeClass?: string;
   required?: boolean;
@@ -326,14 +335,163 @@ function invalidValue(p: SpecParam, r: Rng): string | undefined {
 export type Invocation = ParityCase & {
   /** Paths (relative to the sandbox HOME) to compare after the run. */
   captureFiles?: string[];
+  /** Parser mutation applied in explicit mutation mode; stripped on promotion. */
+  mutation?: { family: ParserMutationFamily; expectation: string };
 };
 
-/** One random invocation of `service path`, ready for runCli / runInProcess. */
+/**
+ * Bounded parser mutations (ADR 0003 edges), applied only in the explicit
+ * mutation mode so legacy seed reproduction is unchanged. Each family is
+ * either a form the command supports or an intentionally malformed form
+ * with a named expectation; exactly one mutation is applied per invocation.
+ */
+export const PARSER_MUTATION_FAMILIES = [
+  "repeated-flag",
+  "missing-value",
+  "paired-boolean",
+  "short-alias",
+  "equals-syntax",
+  "end-of-options",
+] as const;
+export type ParserMutationFamily = (typeof PARSER_MUTATION_FAMILIES)[number];
+
+const MUTATION_EXPECTATIONS: Record<ParserMutationFamily, string> = {
+  "repeated-flag": "valid: repeated occurrence, last wins",
+  "missing-value": "malformed: usage error (option requires an argument)",
+  "paired-boolean": "valid: paired boolean spellings, last wins",
+  "short-alias": "valid: short alias spelling",
+  "equals-syntax": "valid: --option=value spelling",
+  "end-of-options":
+    "malformed: usage error (unexpected extra argument after --)",
+};
+
+/** Harness/global arguments a mutation must never target or disturb. */
+const PROTECTED = new Set([
+  "endpoint",
+  "config_file",
+  "profile",
+  "auth",
+  "region",
+  "help",
+]);
+
+type MutationPlan = {
+  family: ParserMutationFamily;
+  /** Tokens inserted after the chosen options, before the harness tail. */
+  body: string[];
+  /** Tokens appended after the protected `--endpoint {endpoint}` pair. */
+  tail: string[];
+};
+
+/**
+ * Plan one deterministic parser mutation for a command, or undefined when
+ * the requested family is unsupported. Targets come only from the command's
+ * own non-hidden options: skipped/protected names and file/complex values
+ * are excluded, so a generated argument cannot escape the local harness
+ * (no absolute paths, no file:// loading, sandbox files only).
+ */
+function planMutation(
+  command: SpecCommand,
+  params: SpecParam[],
+  spec: ServiceSpec,
+  seed: number,
+  requested: ParserMutationFamily | "auto",
+): MutationPlan | undefined {
+  const eligible = params.filter(
+    (p) => !SKIPPED.has(p.name) && !PROTECTED.has(p.name),
+  );
+  const valueParams = eligible.filter(
+    (p) =>
+      !p.isFlag &&
+      p.type !== "filename" &&
+      p.type !== "path" &&
+      p.type !== "complex type",
+  );
+  const flagParams = eligible.filter((p) => p.isFlag);
+  const pairs: [string, string][] = [];
+  for (const p of flagParams) {
+    const secondary = p.secondaryOpts?.find((o) => o.startsWith("--"));
+    if (secondary) pairs.push([longOption(p)!, secondary]);
+    else if (!p.name.startsWith("no_")) {
+      const sibling = flagParams.find((q) => q.name === `no_${p.name}`);
+      if (sibling) pairs.push([longOption(p)!, longOption(sibling)!]);
+    }
+  }
+  const shortOf = (p: SpecParam) =>
+    p.opts?.find((o) => /^-[A-Za-z0-9]$/.test(o));
+  const shortParams = [...valueParams, ...flagParams].filter(shortOf);
+  const hasPositional = (command.params ?? []).some(
+    (p) => p.kind === "argument",
+  );
+  const applicable: Record<ParserMutationFamily, boolean> = {
+    "repeated-flag": flagParams.length > 0 || valueParams.length > 0,
+    "missing-value": valueParams.length > 0,
+    "paired-boolean": pairs.length > 0,
+    "short-alias": shortParams.length > 0,
+    "equals-syntax": valueParams.length > 0,
+    "end-of-options": !hasPositional,
+  };
+  /** Dedicated stream: mutation choices never perturb the base schedule. */
+  const r = rng((seed ^ 0x9e3779b9) >>> 0);
+  const family =
+    requested === "auto"
+      ? r.pick(PARSER_MUTATION_FAMILIES.filter((f) => applicable[f]))
+      : requested;
+  if (!applicable[family]) return undefined;
+  const value = (p: SpecParam) => optionValue(p, command, spec, r);
+  const plan = (body: string[], tail: string[] = []): MutationPlan => ({
+    family,
+    body,
+    tail,
+  });
+  switch (family) {
+    case "repeated-flag": {
+      if (flagParams.length) {
+        const flag = longOption(r.pick(flagParams))!;
+        return plan([flag, flag]);
+      }
+      const p = r.pick(valueParams);
+      const option = longOption(p)!;
+      return plan([option, value(p), option, value(p)]);
+    }
+    case "missing-value":
+      /** Truly last: elsewhere Click takes the next token as the value. */
+      return plan([], [longOption(r.pick(valueParams))!]);
+    case "paired-boolean": {
+      const [a, b] = r.pick(pairs);
+      return plan(r.chance(0.5) ? [a, b] : [b, a]);
+    }
+    case "short-alias": {
+      const p = r.pick(shortParams);
+      const short = shortOf(p)!;
+      if (p.isFlag) return plan([short]);
+      const v = value(p);
+      return plan(
+        r.chance(0.5) && !v.startsWith("-") ? [`${short}${v}`] : [short, v],
+      );
+    }
+    case "equals-syntax": {
+      const p = r.pick(valueParams);
+      return plan([`${longOption(p)!}=${value(p)}`]);
+    }
+    case "end-of-options":
+      return plan([], ["--", "fuzz-extra"]);
+  }
+}
+
+/**
+ * One random invocation of `service path`, ready for runCli / runInProcess.
+ * With `mutation` set (a family, or "auto" to pick one from the seed), one
+ * bounded parser mutation is applied; without it the legacy schedule — and
+ * therefore every existing seed's argv — is reproduced exactly. An
+ * unsupported explicit family returns undefined.
+ */
 export function buildInvocation(
   service: string,
   path: string,
   spec: ServiceSpec,
   seed: number,
+  options?: { mutation?: ParserMutationFamily | "auto" },
 ): Invocation | undefined {
   const command = spec.commands[path];
   const op = command && operationOf(command);
@@ -342,6 +500,10 @@ export function buildInvocation(
   const params = (command.params ?? []).filter(
     (p) => p.kind !== "argument" && !p.hidden && longOption(p),
   );
+  const mutation = options?.mutation
+    ? planMutation(command, params, spec, seed, options.mutation)
+    : undefined;
+  if (options?.mutation && !mutation) return undefined;
   const pathArgs = new Set(Object.values(op.pathParams ?? {}));
   const has = (name: string) => params.some((p) => p.name === name);
   const argv = [service, ...path.split(" ")];
@@ -373,6 +535,7 @@ export function buildInvocation(
     }
   }
 
+  if (mutation) argv.push(...mutation.body);
   const paginated = Boolean(op.paginated) && has("all_pages");
   const allPages = paginated && r.chance(0.4);
   if (allPages) {
@@ -394,16 +557,25 @@ export function buildInvocation(
   // Retries back off for seconds; the default strategy is covered by hand-written cases.
   if (error) argv.push("--no-retry");
   argv.push("--endpoint", "{endpoint}");
+  if (mutation) argv.push(...mutation.tail);
 
   const replies = error
     ? errorReply(r)
     : successReplies(op, spec, r, allPages ? r.int(1, 3) : 1);
   const key = `${service} ${path}`;
   return {
-    id: `fuzz-${service}-${path.replaceAll(" ", "-")}-${seed.toString(16).padStart(8, "0")}`,
+    id: `fuzz-${service}-${path.replaceAll(" ", "-")}-${seed.toString(16).padStart(8, "0")}${mutation ? `-mut-${mutation.family}` : ""}`,
     key,
     argv,
     replies,
+    ...(mutation
+      ? {
+          mutation: {
+            family: mutation.family,
+            expectation: MUTATION_EXPECTATIONS[mutation.family],
+          },
+        }
+      : {}),
     ...(stdin === undefined ? {} : { stdin }),
     ...(usesFile
       ? {
@@ -439,4 +611,45 @@ export function describeDiff(
     };
   }
   return out;
+}
+
+/**
+ * Promote mismatched invocations to Parity cases with goldens: merge into
+ * the cases file (existing IDs are never duplicated) and write one golden
+ * per added case, hashed from the case as promoted. Paths are parameters
+ * so tests can promote into temporary storage with stub observations.
+ */
+export async function promoteFuzzCases(opts: {
+  invocations: Invocation[];
+  goldens: Map<string, NormalizedRun>;
+  referenceVersion: string;
+  casesFile: string;
+  goldenDir: string;
+}): Promise<ParityCase[]> {
+  const existing = (await Bun.file(opts.casesFile).exists())
+    ? ((await Bun.file(opts.casesFile).json()) as ParityCase[])
+    : [];
+  const ids = new Set(existing.map((c) => c.id));
+  const added: ParityCase[] = [];
+  for (const inv of opts.invocations) {
+    if (!opts.goldens.has(inv.id) || ids.has(inv.id)) continue;
+    const { captureFiles: _c, mutation: _m, ...c } = inv;
+    added.push(c);
+    ids.add(c.id);
+    const golden: Golden = {
+      caseHash: caseHash(c),
+      referenceVersion: opts.referenceVersion,
+      observed: opts.goldens.get(inv.id)!,
+    };
+    await mkdir(opts.goldenDir, { recursive: true });
+    await Bun.write(
+      join(opts.goldenDir, `${c.id}.json`),
+      `${JSON.stringify(golden, null, 2)}\n`,
+    );
+  }
+  await Bun.write(
+    opts.casesFile,
+    `${JSON.stringify([...existing, ...added], null, 2)}\n`,
+  );
+  return added;
 }

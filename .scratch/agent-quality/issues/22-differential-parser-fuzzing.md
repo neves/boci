@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — explicit `--parser-mutations` mode adds one bounded, seed-deterministic parser mutation per invocation (repeated-flag, missing-value, paired-boolean incl. sibling `--no-x`, short-alias, equals-syntax, end-of-options) with named expectations and protected endpoint/config args; promotion extracted to `promoteFuzzCases` and tested in temp storage with stub observations + in-process replay. Failing check first: `bun test test/unit -t 'parser fuzz mutations'` failed on missing exports, then 4/4 passed. Sample `bun run fuzz --seed 42 --command "os bucket list" --iterations 12 --jobs 1 --parser-mutations` run twice: both built the mutated invocations and failed identically at `oci --version` — Reference CLI not installed on this platform, so the differential comparison itself is unavailable here (no live/OCI contact). Verify (scoped, fuzz-lib unit tests) and lint green.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Each family has deterministic positive or malformed fixtures. Unit tests never launch oci.
-- [ ] A synthetic difference promotes and replays once without duplicate IDs or accidental committed artifacts.
-- [ ] Two explicit runs match for a fixed seed and key. Report any missing Reference CLI prerequisite separately.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Each family has deterministic positive or malformed fixtures. Unit tests never launch oci.
+- [x] A synthetic difference promotes and replays once without duplicate IDs or accidental committed artifacts.
+- [x] Two explicit runs match for a fixed seed and key. Report any missing Reference CLI prerequisite separately.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

@@ -7,6 +7,7 @@
 // Offline (fake endpoint, sandbox HOME), but it runs the Reference CLI, so it's never part
 // of `bun test`. Mismatches go to .fuzz/<seed>.json; --promote turns them into Parity
 // cases (test/parity/cases/fuzz-found.json) with goldens from this run.
+/** --parser-mutations: one bounded parser mutation per invocation (ADR 0003). */
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { createPublicKey } from "node:crypto";
@@ -16,13 +17,7 @@ import {
   normalizeRun,
   signatureValid,
 } from "../test/harness/compare.ts";
-import {
-  CASES_DIR,
-  type Golden,
-  type ParityCase,
-  caseHash,
-  goldenPath,
-} from "../test/harness/cases.ts";
+import { CASES_DIR, GOLDEN_DIR, goldenPath } from "../test/harness/cases.ts";
 import {
   CLIS,
   type Launcher,
@@ -40,6 +35,7 @@ import {
   fuzzable,
   type Invocation,
   invocationSeed,
+  promoteFuzzCases,
   rng,
   type ServiceSpec,
 } from "./fuzz-lib.ts";
@@ -57,6 +53,7 @@ const { values } = parseArgs({
     "boci-bin": { type: "string" },
     timeout: { type: "string", default: "60" },
     promote: { type: "boolean", default: false },
+    "parser-mutations": { type: "boolean", default: false },
   },
 });
 
@@ -128,6 +125,7 @@ for (const { service, path } of targets)
       path,
       specs.get(service)!,
       invocationSeed(seed, `${service} ${path}`, i),
+      values["parser-mutations"] ? { mutation: "auto" } : undefined,
     );
     if (inv) invocations.push(inv);
   }
@@ -292,33 +290,20 @@ if (mismatches.length) {
   if (byKey.size > 20) console.log(`\n… ${byKey.size - 20} more commands`);
   console.log(`\nfull report: ${reportFile}`);
   console.log(
-    `reproduce one: bun run fuzz --seed ${seed} --iterations ${iterations} --command "<key>"`,
+    `reproduce one: bun run fuzz --seed ${seed} --iterations ${iterations}${values["parser-mutations"] ? " --parser-mutations" : ""} --command "<key>"`,
   );
 }
 
 // --- Promote ---------------------------------------------------------------------------
 if (values.promote && mismatches.length) {
   const file = join(CASES_DIR, "fuzz-found.json");
-  const existing = (await Bun.file(file).exists())
-    ? ((await Bun.file(file).json()) as ParityCase[])
-    : [];
-  const ids = new Set(existing.map((c) => c.id));
-  const added: ParityCase[] = [];
-  for (const inv of invocations) {
-    if (!goldens.has(inv.id) || ids.has(inv.id)) continue;
-    const { captureFiles: _, ...c } = inv;
-    added.push(c);
-    const golden: Golden = {
-      caseHash: caseHash(c),
-      referenceVersion,
-      observed: goldens.get(inv.id)!,
-    };
-    await Bun.write(goldenPath(c.id), `${JSON.stringify(golden, null, 2)}\n`);
-  }
-  await Bun.write(
-    file,
-    `${JSON.stringify([...existing, ...added], null, 2)}\n`,
-  );
+  const added = await promoteFuzzCases({
+    invocations,
+    goldens,
+    referenceVersion,
+    casesFile: file,
+    goldenDir: GOLDEN_DIR,
+  });
   await Bun.$`${process.execPath} fmt ${file} ${added.map((c) => goldenPath(c.id))}`.quiet();
   console.log(
     `promoted ${added.length} Parity cases to test/parity/cases/fuzz-found.json (goldens written)`,

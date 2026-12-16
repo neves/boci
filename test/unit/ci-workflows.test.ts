@@ -5,12 +5,18 @@ import { join } from "node:path";
 const WORKFLOWS_DIR = join(import.meta.dir, "../../.github/workflows");
 
 type WorkflowStep = {
+  name?: string;
   uses?: string;
+  with?: Record<string, unknown>;
   run?: string;
+  if?: string;
+  "continue-on-error"?: boolean | string;
 };
 
 type WorkflowJob = {
   "runs-on"?: string;
+  if?: string;
+  "continue-on-error"?: boolean | string;
   strategy?: {
     matrix?: {
       os?: string[];
@@ -90,38 +96,68 @@ describe("GitHub Actions workflows", () => {
 
   test("ci.yml runs verify across ubuntu-latest, macos-26-intel, and windows-latest", () => {
     const ci = parseWorkflow("ci.yml");
-    const jobs = Object.values(ci.jobs ?? {});
-    expect(jobs.length).toBeGreaterThan(0);
+    const verify = ci.jobs?.verify;
+    expect(verify).toBeDefined();
+    expect(verify?.strategy?.matrix?.os).toEqual([
+      "ubuntu-latest",
+      "macos-26-intel",
+      "windows-latest",
+    ]);
 
-    const runners = new Set<string>();
-    for (const job of jobs) {
-      if (job.strategy?.matrix?.os) {
-        for (const os of job.strategy.matrix.os) runners.add(os);
-      } else if (job["runs-on"]) {
-        runners.add(job["runs-on"]);
-      }
+    const steps = verify?.steps ?? [];
+    expect(steps.some((s) => s.uses?.startsWith("actions/checkout@"))).toBe(
+      true,
+    );
+    const setupBun = steps.find((s) =>
+      s.uses?.startsWith("oven-sh/setup-bun@"),
+    );
+    expect(setupBun?.with?.["bun-version"]).toBe("latest");
+    expect(
+      steps.some((s) => s.run?.includes("bun install --frozen-lockfile")),
+    ).toBe(true);
+    expect(steps.some((s) => s.run?.includes("bun run verify"))).toBe(true);
+  });
 
-      const steps = job.steps ?? [];
-      const usesCheckout = steps.some((s) =>
-        s.uses?.startsWith("actions/checkout@"),
-      );
-      const usesSetupBun = steps.some((s) =>
-        s.uses?.startsWith("oven-sh/setup-bun@"),
-      );
-      const runsInstall = steps.some((s) =>
-        s.run?.includes("bun install --frozen-lockfile"),
-      );
-      const runsVerify = steps.some((s) => s.run?.includes("bun run verify"));
+  test("CI lint gate: one Linux job lints with Bun canary and zero warnings allowed", () => {
+    const ci = parseWorkflow("ci.yml");
+    // Same triggers as verify: push to main and pull requests, no job-level
+    // condition that could skip lint for either event.
+    expect(ci.on?.push?.branches).toContain("main");
+    expect("pull_request" in (ci.on ?? {})).toBe(true);
+    expect(Object.keys(ci.jobs ?? {}).sort()).toEqual(["lint", "verify"]);
 
-      expect(usesCheckout).toBe(true);
-      expect(usesSetupBun).toBe(true);
-      expect(runsInstall).toBe(true);
-      expect(runsVerify).toBe(true);
-    }
+    const lint = ci.jobs?.lint;
+    expect(lint?.["runs-on"]).toBe("ubuntu-latest");
+    expect(lint?.strategy).toBeUndefined();
+    expect(lint?.if).toBeUndefined();
+    expect(lint?.["continue-on-error"]).toBeUndefined();
 
-    expect(runners.has("ubuntu-latest")).toBe(true);
-    expect(runners.has("macos-26-intel")).toBe(true);
-    expect(runners.has("windows-latest")).toBe(true);
+    const steps = lint?.steps ?? [];
+    expect(steps.some((s) => s.uses?.startsWith("actions/checkout@"))).toBe(
+      true,
+    );
+    // The project lint toolchain is the Bun canary pinned in mise.toml;
+    // installing it directly avoids loading the other mise tools or the
+    // release credentials in the mise env.
+    const setupBun = steps.find((s) =>
+      s.uses?.startsWith("oven-sh/setup-bun@"),
+    );
+    expect(setupBun?.with?.["bun-version"]).toBe("canary");
+    expect(JSON.stringify(steps)).not.toContain("mise");
+    expect(JSON.stringify(steps)).not.toContain("secrets.");
+    expect(
+      steps.some((s) => s.run?.includes("bun install --frozen-lockfile")),
+    ).toBe(true);
+
+    // Exactly one lint step in the whole workflow, blocking: a single
+    // warning fails it (--max-warnings=0) and no failure is ignored.
+    const lintSteps = Object.values(ci.jobs ?? {}).flatMap((job) =>
+      (job.steps ?? []).filter((s) => s.run?.includes("bun lint")),
+    );
+    expect(lintSteps).toHaveLength(1);
+    expect(lintSteps[0]?.run).toBe("bun lint --max-warnings=0");
+    expect(lintSteps[0]?.if).toBeUndefined();
+    expect(lintSteps[0]?.["continue-on-error"]).toBeUndefined();
   });
 
   test("all workflow files are valid YAML and avoid deprecated Node 20 action majors", () => {

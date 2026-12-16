@@ -20,6 +20,23 @@ on:
     paths-ignore: *docs
 
 jobs:
+  # Bun lint only exists in the canary line pinned in mise.toml. Install that
+  # canary directly instead of via mise, so CI does not load the other mise
+  # tools or the release credentials in the mise env. --max-warnings=0 makes
+  # a single warning fail the job (lint otherwise exits 0 on warnings).
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun lint --max-warnings=0
+
   verify:
     strategy:
       fail-fast: false

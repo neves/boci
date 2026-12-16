@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — one `ubuntu-latest` lint job in ci.yml installs Bun canary via `oven-sh/setup-bun@v2` (`bun-version: canary`, no mise tools/credentials) and runs blocking `bun lint --max-warnings=0`; parsed-workflow tests pin tool selection, triggers, single execution, no ignored failure, and the intact three-OS verify matrix.
 
 ## Starting context
 
@@ -36,7 +36,14 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Workflow tests verify tool selection, trigger coverage and no ignored failure.
-- [ ] One warning alone fails the job command, a clean tree passes and tool failure is propagated.
-- [ ] The existing three verify jobs still run and lint is executed once per CI run.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Workflow tests verify tool selection, trigger coverage and no ignored failure.
+- [x] One warning alone fails the job command, a clean tree passes and tool failure is propagated.
+- [x] The existing three verify jobs still run and lint is executed once per CI run.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+
+## Result
+
+- Failing example first: `bun test test/unit -t 'CI lint gate'` ran 1 test and failed (`jobs` was `["verify"]`, no lint job); after the change it passes (1 pass, 16 expects), and `bun test test/unit/ci-workflows.test.ts` passes 5/5.
+- Disposable fixtures with the exact job command (`bun lint --max-warnings=0`, canary 1.5.0): one warning (`@typescript-eslint/no-unused-vars`, which exits 0 without the flag) → exit 1; one error (`no-debugger`) → exit 1; clean file → exit 0; broken lint config (unknown rule) → exit 2, propagated. Clean repo tree: 0 problems in 231 files, exit 0.
+- Gates: `~/workspace/boci-verify.sh` ended `VERIFY_EXIT=0` (verify selected subset scope: fmt + check + 20 tests across 4 unit files); lint via the pinned bun canary: 0 problems (mise unavailable here). `git diff --check` clean.
+- Unavailable here: hosted GitHub Actions run (local fixture results do not establish hosted CI success); `mise exec -- bun lint` (age-encrypted env, no key) — same canary line used directly. No live/OCI contact; synthetic fixtures only, deleted after use.

@@ -293,10 +293,14 @@ export function planVerification(
       DOCS_ONLY_FILES.has(file) ||
       file.startsWith("docs/") ||
       file.startsWith(".scratch/") ||
+      file.startsWith(".agents/") ||
       file.startsWith("bench/")
     ) {
       if (file.startsWith("bench/results/")) {
         addUnit("test/unit/no-local-paths.test.ts");
+      }
+      if (file.startsWith(".agents/")) {
+        addUnit("test/unit/agent-skills.test.ts");
       }
       continue;
     }

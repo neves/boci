@@ -4,7 +4,7 @@
 
 **Blocked by:** 17 — Align agent verification instructions with actual behavior
 
-**Status:** ready-for-agent
+**Status:** done — AGENTS.md 9,578→5,509 bytes with essential rules + resume routing inline; ladder-iteration/parity-change/fuzzing skills in .agents/skills/ linked relatively; verify planner treats .agents/ as docs-only with agent-skills test targeted.
 
 ## Starting context
 
@@ -36,7 +36,25 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] The default guide is shorter and all essential restrictions are visible without loading a skill.
-- [ ] Each prompt routes to an existing workflow, preserving every safety, ownership and stop rule from the inventory.
-- [ ] Skills are versioned with the repository and require no private user-level installation.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] The default guide is shorter and all essential restrictions are visible without loading a skill.
+- [x] Each prompt routes to an existing workflow, preserving every safety, ownership and stop rule from the inventory.
+- [x] Skills are versioned with the repository and require no private user-level installation.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+
+## Result
+
+- Inventory/first failing check: `test/unit/agent-skills.test.ts` encodes the
+  before/after inventory (always-required strings in the guide; required and
+  forbidden actions per prompt). Before: 0 pass / 6 fail (guide 9,578 bytes,
+  no skills, planner escalated `.agents/` to full). After: 6/6 pass, plus
+  `verify.test.ts` green (18/18 together).
+- Dry runs (offline, no delegation/live): resume → guide routing +
+  ladder-iteration skill; `bun run ladder` read-only prints "Ladder
+  complete.", matching the stop condition. Add Custom command and diagnose
+  generated mismatch → parity-change (scaffold/golden/triage/spec/
+  engineSupports retained, not duplicated elsewhere). Promote fuzz finding →
+  fuzzing (`--seed`/`--command`/`--promote`, never inside `bun test`).
+  All relative links resolve; CLAUDE.md still symlinks to AGENTS.md.
+- Unavailable on this platform: `mise exec -- bun lint` (age-encrypted
+  NPM_TOKEN, no key) — ran the same pinned bun canary's `bun lint` directly;
+  live/Reference CLI checks not run per scope limits.

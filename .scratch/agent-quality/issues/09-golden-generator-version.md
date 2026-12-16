@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — generation logic moved to scripts/golden-lib.ts behind an exact REFERENCE_VERSION probe gate (missing/failed/empty/mismatch distinguished, --force cannot bypass); entry exits 1 with install guidance; offline stub/injected-probe tests in test/unit/golden-generator-version.test.ts.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Every invalid probe stops without launching a case or altering the temporary destination.
-- [ ] An exact match permits normal filter, skip and refresh decisions.
-- [ ] Failure is visible to shell callers and the offline test uses only a stub executable or injected probe.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Every invalid probe stops without launching a case or altering the temporary destination.
+- [x] An exact match permits normal filter, skip and refresh decisions.
+- [x] Failure is visible to shell callers and the offline test uses only a stub executable or injected probe.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

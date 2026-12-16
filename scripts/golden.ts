@@ -3,25 +3,22 @@
 // stores its normalised observation. The only place the Reference CLI runs (ADR 0004).
 // By default each case runs in a child forked from a pre-imported `oci`
 // (scripts/oci-zygote.ts, ~6x faster); --spawn starts `oci` afresh for every case.
-import { availableParallelism } from "node:os";
+// Generation logic lives in scripts/golden-lib.ts, which refuses to run at all
+// unless `oci --version` proves the pinned Reference CLI is installed.
 import { dirname } from "node:path";
 import { parseArgs } from "util";
-import { normalizeRun } from "../test/harness/compare.ts";
 import {
-  type Golden,
-  type ParityCase,
-  caseHash,
-  withBrowserCallbackPort,
   goldenPath,
   loadCases,
   loadGolden,
+  withBrowserCallbackPort,
 } from "../test/harness/cases.ts";
+import { CLIS, runCli, spawnLauncher } from "../test/harness/runner.ts";
 import {
-  CLIS,
-  type Launcher,
-  runCli,
-  spawnLauncher,
-} from "../test/harness/runner.ts";
+  GoldenVersionError,
+  generateGoldens,
+  probeReferenceVersion,
+} from "./golden-lib.ts";
 import { zygoteLauncher } from "./oci-zygote.ts";
 
 const { values } = parseArgs({
@@ -33,67 +30,43 @@ const { values } = parseArgs({
   },
 });
 
-const referenceVersion = (await Bun.$`${CLIS.oci} --version`.text()).trim();
-const cases = (await loadCases()).filter(
-  (c) => !values.filter || c.id.includes(values.filter),
-);
-const todo: ParityCase[] = [];
-for (const c of cases) {
-  const g = await loadGolden(c);
-  if (
-    values.force ||
-    !g ||
-    g.caseHash !== caseHash(c) ||
-    g.referenceVersion !== referenceVersion
-  )
-    todo.push(c);
+try {
+  await generateGoldens(values, {
+    probeVersion: () => probeReferenceVersion(CLIS.oci),
+    loadCases,
+    loadGolden,
+    startWorker: async () => {
+      if (values.spawn) return { launch: spawnLauncher };
+      const zygote = await zygoteLauncher();
+      return {
+        launch: zygote,
+        close: () => zygote.close(),
+        get fallbacks() {
+          return zygote.fallbacks;
+        },
+      };
+    },
+    runCase: (c, launch) =>
+      withBrowserCallbackPort(c, () => runCli(CLIS.oci, c.argv, c, launch)),
+    writeGolden: async (id, golden) => {
+      await Bun.write(goldenPath(id), `${JSON.stringify(golden, null, 2)}\n`);
+    },
+    // JSON.stringify's layout isn't what `bun fmt --check` (in verify) wants.
+    formatGoldens: async () => {
+      await Bun.$`${process.execPath} fmt ${dirname(goldenPath("x"))}`.quiet();
+    },
+    log: (message) => console.log(message),
+    progress: (done, total, id) => {
+      // Live progress only on a terminal: captured by an agent, `\r` lines pile up (80 B/case).
+      if (!process.stdout.isTTY) return;
+      if (id === null) process.stdout.write("\n");
+      else process.stdout.write(`\r${done}/${total} ${id}`.padEnd(80));
+    },
+  });
+} catch (e) {
+  // A wrong/missing Reference CLI is an operator error, not a crash: one
+  // actionable line on stderr and a nonzero exit for shell callers.
+  if (!(e instanceof GoldenVersionError)) throw e;
+  console.error(e.message);
+  process.exit(1);
 }
-console.log(
-  `${todo.length} of ${cases.length} goldens to (re)generate with oci ${referenceVersion}`,
-);
-
-// Same-service cases back to back, so a worker's zygote is reused (stable sort keeps order).
-if (!values.spawn)
-  todo.sort((a, b) => String(a.argv[0]).localeCompare(String(b.argv[0])));
-
-let next = 0;
-let done = 0;
-let fallbacks = 0;
-async function worker() {
-  const zygote = values.spawn ? undefined : await zygoteLauncher();
-  const launch: Launcher = zygote ?? spawnLauncher;
-  try {
-    await work(launch);
-  } finally {
-    fallbacks += zygote?.fallbacks ?? 0;
-    await zygote?.close();
-  }
-}
-async function work(launch: Launcher) {
-  while (next < todo.length) {
-    const c = todo[next++];
-    if (!c) break;
-    const run = await withBrowserCallbackPort(c, () =>
-      runCli(CLIS.oci, c.argv, c, launch),
-    );
-    const golden: Golden = {
-      caseHash: caseHash(c),
-      referenceVersion,
-      observed: normalizeRun(run),
-    };
-    await Bun.write(goldenPath(c.id), `${JSON.stringify(golden, null, 2)}\n`);
-    done++;
-    // Live progress only on a terminal: captured by an agent, `\r` lines pile up (80 B/case).
-    if (process.stdout.isTTY)
-      process.stdout.write(`\r${done}/${todo.length} ${c.id}`.padEnd(80));
-  }
-}
-await Promise.all(Array.from({ length: availableParallelism() }, worker));
-if (todo.length && process.stdout.isTTY) process.stdout.write("\n");
-if (todo.length)
-  console.log(
-    `wrote ${done} goldens${fallbacks ? ` (${fallbacks} spawned: the zygote couldn't run them)` : ""}`,
-  );
-// JSON.stringify's layout isn't what `bun fmt --check` (in verify) wants.
-if (done)
-  await Bun.$`${process.execPath} fmt ${dirname(goldenPath("x"))}`.quiet();

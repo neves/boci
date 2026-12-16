@@ -88,7 +88,7 @@ describe("GitHub Actions workflows", () => {
     }
   });
 
-  test("ci.yml runs verify across ubuntu-latest, macos-latest, and windows-latest", () => {
+  test("ci.yml runs verify across ubuntu-latest, macos-26-intel, and windows-latest", () => {
     const ci = parseWorkflow("ci.yml");
     const jobs = Object.values(ci.jobs ?? {});
     expect(jobs.length).toBeGreaterThan(0);
@@ -120,7 +120,7 @@ describe("GitHub Actions workflows", () => {
     }
 
     expect(runners.has("ubuntu-latest")).toBe(true);
-    expect(runners.has("macos-latest")).toBe(true);
+    expect(runners.has("macos-26-intel")).toBe(true);
     expect(runners.has("windows-latest")).toBe(true);
   });
 

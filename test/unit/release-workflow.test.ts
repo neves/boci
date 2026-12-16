@@ -109,7 +109,7 @@ describe("release workflow build provenance", () => {
     expect(install.needs).toBe("pack");
     expect(install.strategy?.matrix.os).toEqual([
       "ubuntu-latest",
-      "macos-latest",
+      "macos-26-intel",
       "windows-latest",
     ]);
     expect(

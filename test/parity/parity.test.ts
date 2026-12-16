@@ -27,6 +27,7 @@ import {
   requestOnlyMismatch,
   signatureValid,
 } from "../harness/compare.ts";
+import { assertCaseExpectations } from "../harness/expectations.ts";
 import { createPublicKey } from "node:crypto";
 import { CLIS, runCli, runInProcess } from "../harness/runner.ts";
 import { disposeSharedSandboxes } from "../harness/sandbox.ts";
@@ -191,22 +192,7 @@ async function runParityCase(c: (typeof cases)[number]) {
           : runInProcess(c.argv, runOpts),
     );
     const want = c.expect ?? {};
-    if (want.exitCode !== undefined) expect(run.exitCode).toBe(want.exitCode);
-    if (want.stdout !== undefined) expect(run.stdout).toBe(want.stdout);
-    if (want.stdoutContains !== undefined)
-      expect(run.stdout).toContain(want.stdoutContains);
-    if (want.stderrContains !== undefined)
-      expect(run.stderr).toContain(want.stderrContains);
-    for (const re of want.stderrMatches ?? [])
-      expect(run.stderr).toMatch(new RegExp(re));
-    if (want.requests !== undefined)
-      expect(run.requests).toHaveLength(want.requests);
-    for (const [name, value] of Object.entries(want.requestHeaders ?? {}))
-      expect(run.requests[0]?.headers[name]).toBe(value);
-    for (const [rel, content] of Object.entries(want.files ?? {}))
-      expect(run.files?.[rel] ?? null).toBe(content);
-    for (const [rel, mode] of Object.entries(want.fileModes ?? {}))
-      expect(run.fileModes?.[rel]).toBe(mode);
+    assertCaseExpectations(want, run);
     if (want.golden === false) {
       record(c.key, true);
       return;

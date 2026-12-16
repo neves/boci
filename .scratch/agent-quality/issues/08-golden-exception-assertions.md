@@ -4,7 +4,7 @@
 
 **Blocked by:** 07 — Validate Parity case JSON at runtime
 
-**Status:** ready-for-agent
+**Status:** done — loader rejects assertion-free Golden exceptions (effectiveExpectationCount mirrors the extracted assertion loop); failing example first: `{golden:false}`-only case loaded, then failed naming its ID; rerun `bun test test/unit -t 'golden exception'` 7 pass; audited 22 committed exceptions, 0 assertion-free; verify helper VERIFY_EXIT=0 (after parity 5s-timeout retries, also present on clean HEAD) and canary lint 0 problems (mise unavailable here: age-encrypted NPM_TOKEN, no key).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Zero effective checks cause load failure only when comparison is disabled.
-- [ ] Each supported positive form reaches its assertion and rejects a mismatched observation.
-- [ ] Current valid exceptions pass unchanged and diagnostics explain how to repair invalid ones.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Zero effective checks cause load failure only when comparison is disabled.
+- [x] Each supported positive form reaches its assertion and rejects a mismatched observation.
+- [x] Current valid exceptions pass unchanged and diagnostics explain how to repair invalid ones.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

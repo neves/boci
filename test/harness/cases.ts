@@ -54,7 +54,9 @@ export type ParityCase = {
 
 export type CaseExpectations = {
   /** false: skip signature checks and the golden comparison; only these checks decide the case.
-   * For output the golden can't pin (debug logs, timeout tracebacks). */
+   * For output the golden can't pin (debug logs, timeout tracebacks).
+   * Requires at least one effective assertion (see effectiveExpectationCount);
+   * the loader rejects an assertion-free exception. */
   golden?: false;
   exitCode?: number;
   /** Exact stdout. */
@@ -79,6 +81,29 @@ export type Golden = {
   referenceVersion: string;
   observed: NormalizedRun;
 };
+
+/**
+ * How many of these expectations can actually fail, mirroring the assertion
+ * loop in expectations.ts (which the runner executes before the
+ * golden === false early return). Defined exitCode/requests and exact
+ * stdout count even for zero or an empty string; checked maps need entries
+ * (a null file content asserts absence) and substring/regex checks need a
+ * non-empty operand, so empty collections and "" operands count for
+ * nothing. A golden exception with a count of zero would pass vacuously.
+ */
+export function effectiveExpectationCount(expect: CaseExpectations): number {
+  let count = 0;
+  if (expect.exitCode !== undefined) count++;
+  if (expect.stdout !== undefined) count++;
+  if (expect.stdoutContains) count++;
+  if (expect.stderrContains) count++;
+  count += (expect.stderrMatches ?? []).filter((re) => re !== "").length;
+  if (expect.requests !== undefined) count++;
+  count += Object.keys(expect.requestHeaders ?? {}).length;
+  count += Object.keys(expect.files ?? {}).length;
+  count += Object.keys(expect.fileModes ?? {}).length;
+  return count;
+}
 
 export function caseHash(c: ParityCase): string {
   const { id: _id, key: _key, expect: _expect, ...inputs } = c;
@@ -388,6 +413,37 @@ function validateCase(file: string, index: number, value: unknown): ParityCase {
     stringMap(ctx, "expect.requestHeaders", expect.requestHeaders);
     stringMap(ctx, "expect.files", expect.files, true);
     modeMap(ctx, "expect.fileModes", expect.fileModes);
+    // Opting out of Golden comparison leaves only these checks to decide
+    // the case, so at least one must be able to fail. Unrelated options
+    // (requestOnly, legacy `expected`, …) never reach the assertion loop
+    // and cannot stand in for one.
+    if (
+      expect.golden === false &&
+      effectiveExpectationCount(expect as CaseExpectations) === 0
+    ) {
+      const vacuous: string[] = [];
+      if (expect.stdoutContains === "")
+        vacuous.push("expect.stdoutContains (empty string)");
+      if (expect.stderrContains === "")
+        vacuous.push("expect.stderrContains (empty string)");
+      if (Array.isArray(expect.stderrMatches))
+        vacuous.push(
+          expect.stderrMatches.length === 0
+            ? "expect.stderrMatches (empty array)"
+            : "expect.stderrMatches (only empty patterns)",
+        );
+      for (const field of ["requestHeaders", "files", "fileModes"] as const)
+        if (isRecord(expect[field]) && Object.keys(expect[field]).length === 0)
+          vacuous.push(`expect.${field} (empty object)`);
+      const where = `${ctx.file}[${ctx.index}]${ctx.id ? ` (${ctx.id})` : ""}`;
+      throw new Error(
+        `invalid parity case in ${where}: expect.golden: golden comparison is disabled but the case has no effective assertion` +
+          (vacuous.length
+            ? ` (only vacuous checks: ${vacuous.join(", ")})`
+            : "") +
+          `; add at least one effective assertion (exitCode, stdout, a non-empty stdoutContains/stderrContains/stderrMatches entry, requests, or an entry in requestHeaders/files/fileModes) or remove "golden": false to restore Golden comparison`,
+      );
+    }
   }
   if (c.expected !== undefined) {
     const expected = record(ctx, "expected", c.expected, [

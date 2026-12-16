@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — scripts/runtime-dependencies.ts enforces jmespath as the sole runtime package across manifest declarations (dependencies/optional/peer/bundled, alias specs, imports mapping) and every literal/computed load in src/; wired as an always-run `runtime-deps` verify step, validated by syntax-fixture unit tests. Failing example first: synthetic second dependency and `oci-common/lib/region` import (SDK in devDependencies) each failed independently; rerun green. `mise exec -- bun lint` unavailable here (age-encrypted token, no key) — same pinned Bun canary run directly, 0 problems.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] An extra runtime dependency and a direct SDK import each fail with actionable diagnostics.
-- [ ] Allowed built-ins, local modules, JMESPath and development-only tooling pass.
-- [ ] The current production tree passes with no new runtime dependency.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] An extra runtime dependency and a direct SDK import each fail with actionable diagnostics.
+- [x] Allowed built-ins, local modules, JMESPath and development-only tooling pass.
+- [x] The current production tree passes with no new runtime dependency.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

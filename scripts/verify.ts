@@ -102,6 +102,9 @@ type Result = {
 const steps: Step[] = [
   { name: "fmt", cmd: ["bun", "fmt", "--check"] },
   { name: "check", cmd: ["bun", "check"] },
+  // Always, even for a scoped change: a new runtime package or OCI SDK
+  // import must fail offline verification (ADR 0002).
+  { name: "runtime-deps", cmd: ["bun", "scripts/runtime-dependencies.ts"] },
 ];
 
 if (plan.needsBuild) {

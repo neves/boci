@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — cleanup moved to side-effect-free `test/harness/bucket-cleanup.ts` with injected recorder; 14 offline `bucket cleanup` unit tests cover every rejected lookup (zero deletes), the exact-true get→delete trace, and failed-delete rejection; live caller uses the same operation. Failing example first: suite failed with missing harness module; rerun passes 14/14. No live/OCI contact; verify via boci-verify.sh, lint via bun canary (mise unavailable here).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Every rejected lookup gives zero delete calls, even for a matching name prefix.
-- [ ] A valid lookup permits one delete of the checked target only. Failed deletion is observable.
-- [ ] The real cleanup path uses the tested operation and all tests use synthetic data.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Every rejected lookup gives zero delete calls, even for a matching name prefix.
+- [x] A valid lookup permits one delete of the checked target only. Failed deletion is observable.
+- [x] The real cleanup path uses the tested operation and all tests use synthetic data.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

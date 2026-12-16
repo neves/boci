@@ -2,12 +2,17 @@ import { expect, test } from "bun:test";
 import { REFERENCE_VERSION } from "../../src/core/version.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import {
+  deleteTaggedBucket,
+  isTaggedBucket,
+  TEST_BUCKET_PREFIX,
+  TEST_BUCKET_TAG,
+} from "../harness/bucket-cleanup.ts";
 import { isLiveOptIn, requireLiveProfile } from "../harness/live-opt-in.ts";
 import { RECORDINGS_DIR, recordLive, scrub } from "../harness/record.ts";
 
 const profile = Bun.env.BOCI_TEST_PROFILE;
 const ROOT = join(import.meta.dir, "..", "..");
-const TEST_TAG = { "boci-parity": "true" };
 
 type LiveRun = { stdout: string; stderr: string; exitCode: number };
 
@@ -30,54 +35,6 @@ function profileValue(config: string, name: string, key: string): string {
   const value = new RegExp(`^${key}\\s*=\\s*(\\S+)`, "m").exec(section)?.[1];
   if (!value) throw new Error(`${key} missing from OCI profile ${name}`);
   return value;
-}
-
-async function taggedBucket(
-  namespace: string,
-  name: string,
-  profile: string,
-): Promise<boolean> {
-  const run = await recordLive(
-    [
-      "os",
-      "bucket",
-      "get",
-      "--namespace-name",
-      namespace,
-      "--name",
-      name,
-      "--no-retry",
-    ],
-    profile,
-  );
-  if (run.exitCode !== 0) return false;
-  const bucket = JSON.parse(run.stdout) as {
-    data?: { "freeform-tags"?: Record<string, string> };
-  };
-  return bucket.data?.["freeform-tags"]?.["boci-parity"] === "true";
-}
-
-async function deleteTaggedBucket(
-  namespace: string,
-  name: string,
-  profile: string,
-) {
-  if (!(await taggedBucket(namespace, name, profile))) return;
-  const run = await recordLive(
-    [
-      "os",
-      "bucket",
-      "delete",
-      "--namespace-name",
-      namespace,
-      "--name",
-      name,
-      "--force",
-      "--no-retry",
-    ],
-    profile,
-  );
-  expect(run.exitCode).toBe(0);
 }
 
 // Live: runs only via `bun run parity:live` (exact BOCI_LIVE=1). Bun auto-loads
@@ -141,7 +98,7 @@ test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
     expect(namespaceRun.exitCode).toBe(0);
     const namespace = (JSON.parse(namespaceRun.stdout) as { data: string })
       .data;
-    const name = `boci-parity-${Bun.randomUUIDv7().toLowerCase()}`;
+    const name = `${TEST_BUCKET_PREFIX}${Bun.randomUUIDv7().toLowerCase()}`;
 
     try {
       const created = await runBoci([
@@ -155,15 +112,17 @@ test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
         "--compartment-id",
         compartmentId,
         "--freeform-tags",
-        JSON.stringify(TEST_TAG),
+        JSON.stringify(TEST_BUCKET_TAG),
         "--profile",
         liveProfile,
         "--no-retry",
       ]);
       expect(created.exitCode, created.stderr).toBe(0);
-      expect(await taggedBucket(namespace, name, liveProfile)).toBe(true);
+      expect(
+        await isTaggedBucket(recordLive, namespace, name, liveProfile),
+      ).toBe(true);
     } finally {
-      await deleteTaggedBucket(namespace, name, liveProfile);
+      await deleteTaggedBucket(recordLive, namespace, name, liveProfile);
     }
   },
   60_000,

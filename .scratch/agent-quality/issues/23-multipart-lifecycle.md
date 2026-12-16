@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — bounded trace model + real-handler fake-endpoint traces in test/unit/os-multipart-lifecycle.test.ts: negative controls reject premature commit (create, ok1, ok3, commit), second logical completion, invalid/mismatched resume, re-upload of a valid prior part, unordered commit payload and abort on resume, each at its shortest prefix; all 6 completion orders of 3 parts accept with ordered commit payload; deterministic exploration of 37,449 traces per mode (put-file, put-stdin; 3 parts, 8-event alphabet, depth 5 after create, run twice with identical summaries); real traces cover out-of-order file put, failed part retaining upload (file and resume, no commit/abort), stdin part failure aborting, paginated resume uploading only the missing part, mismatched prior part size rejected before upload, and a commit HTTP 500 retry as one logical completion; before: `-t 'multipart lifecycle'` matched 0 tests, after: 10 pass, and put+resume-put+lifecycle suites 19 pass on two consecutive runs; bound cannot prove behavior beyond 3 parts/depth 5, in-flight start/cancellation interleavings, crash between server commit success and client acknowledgement, or server-side state — TLA+ no-go for now: the remaining exactly-once-under-crash property depends on OCI server semantics this repo cannot observe offline, and maintaining a spec/toolchain costs more than the bounded model until a concrete concurrency or crash-recovery change is proposed; Reference CLI not installed and mise lint unavailable on this platform (age-encrypted NPM_TOKEN), ran pinned bun canary lint directly, all checks offline/synthetic.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] The model rejects all negative traces and accepts valid sequential and out-of-order completions.
-- [ ] Real put and resume-put fake traces agree with the model, including missing parts and supported abort behavior.
-- [ ] The suite terminates deterministically without external tools. The assessment states what bounded execution cannot prove.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] The model rejects all negative traces and accepts valid sequential and out-of-order completions.
+- [x] Real put and resume-put fake traces agree with the model, including missing parts and supported abort behavior.
+- [x] The suite terminates deterministically without external tools. The assessment states what bounded execution cannot prove.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

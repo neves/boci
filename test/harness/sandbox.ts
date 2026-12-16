@@ -41,9 +41,58 @@ export const PROXY_ENV = {
   HTTP_PROXY: "http://127.0.0.1:9",
   https_proxy: "http://127.0.0.1:9",
   http_proxy: "http://127.0.0.1:9",
+  // Bun fetch and Python requests fall back to ALL_PROXY when a scheme proxy
+  // is cleared, so it must point at the dead proxy too.
+  ALL_PROXY: "http://127.0.0.1:9",
+  all_proxy: "http://127.0.0.1:9",
+  FTP_PROXY: "http://127.0.0.1:9",
+  ftp_proxy: "http://127.0.0.1:9",
   NO_PROXY: "127.0.0.1,localhost",
   no_proxy: "127.0.0.1,localhost",
 } as const;
+
+/**
+ * Inherited variables that must never reach a sandboxed CLI: credentials,
+ * CA-bundle paths into the real home, code-injection hooks, agent sockets
+ * and display/browser openers. `bun test` auto-loads `.env`/`.env.test`, so
+ * a developer's live settings are exactly the hostile case. Case-specific
+ * synthetic settings are applied afterwards by the runner and preserved.
+ */
+const STRIPPED_ENV_PREFIXES = ["OCI_", "BOCI_", "AWS_", "AZURE_", "GCLOUD_"];
+const STRIPPED_ENV_SUFFIXES = [
+  "_TOKEN",
+  "_SECRET",
+  "_PASSWORD",
+  "_API_KEY",
+  "_ACCESS_KEY",
+];
+const STRIPPED_ENV_NAMES = new Set([
+  "REQUESTS_CA_BUNDLE",
+  "CURL_CA_BUNDLE",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "NODE_EXTRA_CA_CERTS",
+  "GIT_SSL_CAINFO",
+  "GOOGLE_APPLICATION_CREDENTIALS",
+  "NODE_OPTIONS",
+  "PYTHONPATH",
+  "PYTHONHOME",
+  "PYTHONSTARTUP",
+  "LD_PRELOAD",
+  "DYLD_INSERT_LIBRARIES",
+  "SSH_AUTH_SOCK",
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+]);
+
+function isStrippedEnv(name: string): boolean {
+  return (
+    STRIPPED_ENV_NAMES.has(name) ||
+    STRIPPED_ENV_PREFIXES.some((prefix) => name.startsWith(prefix)) ||
+    STRIPPED_ENV_SUFFIXES.some((suffix) => name.endsWith(suffix))
+  );
+}
 
 export type Sandbox = {
   home: string;
@@ -135,13 +184,34 @@ export async function createSandbox(
     setPosixMode(path, options.fileModes?.[rel] ?? 0o600);
   }
 
+  await mkdir(`${home}/tmp`, { mode: 0o700 });
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !k.startsWith("OCI_") && !k.startsWith("BOCI_"))
-      env[k] = v;
+    if (v !== undefined && !isStrippedEnv(k)) env[k] = v;
   }
+  // Explicitly supply the sandbox home on POSIX and Windows alike
+  // (os.homedir()/expanduser read USERPROFILE/HOMEDRIVE+HOMEPATH on
+  // Windows), plus the per-user config/data/cache/temp roots, so nothing
+  // resolves into the real home. BROWSER points at a nonexistent sandbox
+  // path: browser openers report failure instead of launching the real
+  // browser at a remote URL (commands may still print the URL).
+  const drive = /^[A-Za-z]:/.exec(home)?.[0] ?? "";
   Object.assign(env, {
     HOME: home,
+    USERPROFILE: home,
+    HOMEDRIVE: drive,
+    HOMEPATH: drive ? home.slice(2) : home,
+    APPDATA: `${home}/AppData/Roaming`,
+    LOCALAPPDATA: `${home}/AppData/Local`,
+    XDG_CONFIG_HOME: `${home}/.config`,
+    XDG_DATA_HOME: `${home}/.local/share`,
+    XDG_CACHE_HOME: `${home}/.cache`,
+    XDG_STATE_HOME: `${home}/.local/state`,
+    TMPDIR: `${home}/tmp`,
+    TEMP: `${home}/tmp`,
+    TMP: `${home}/tmp`,
+    BROWSER: `${home}/.oci/no-browser`,
+    NODE_USE_ENV_PROXY: "1",
     LC_ALL: "C.UTF-8",
     TZ: "UTC",
     BOCI_SETUP_PLATFORM: "linux",

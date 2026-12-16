@@ -18,8 +18,12 @@ import {
   startFakeMetadataService,
 } from "./fake-metadata.ts";
 import {
+  assertOfflineCaseEnv,
+  assertProxySafetyNet,
+  installOfflineGuard,
+} from "./offline-guard.ts";
+import {
   FAKE_KEY_PEM,
-  PROXY_ENV,
   createSandbox,
   type Sandbox,
   type SandboxOptions,
@@ -140,6 +144,10 @@ export async function runCli(
         REQUESTS_CA_BUNDLE: httpsProxy.caCertPath,
       }
     : undefined;
+  const caseEnv = substituteEnv(opts.env, sb, fake.url, metadata);
+  // Reject escaped destinations (external proxy, NO_PROXY bypass, home or
+  // real config/browser paths outside the sandbox) before launching.
+  assertOfflineCaseEnv(caseEnv, sb.home);
   const { stdout, stderr, exitCode } = await launch(
     [...cli, ...substitute(argv, sb, fake.url, metadata)],
     {
@@ -147,7 +155,7 @@ export async function runCli(
       env: {
         ...sb.env,
         ...proxyEnv,
-        ...substituteEnv(opts.env, sb, fake.url, metadata),
+        ...caseEnv,
       },
       stdin: opts.stdin,
       ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
@@ -176,14 +184,17 @@ export async function runCli(
  * and stdin, stdout/stderr captured, no terminal. The sandbox is shared between runs with
  * the same config (unless captureFiles or captureFileModes is set, indicating the command
  * mutates the sandbox).
- * Network: fetch reads the proxy settings from this process, so the sandbox's dead-proxy
- * safety net is installed here once.
+ * Network: fetch reads the proxy settings from this process, so the offline guard
+ * (dead-proxy safety net + point-of-connection checks) is installed here.
  */
 export async function runInProcess(
   argv: string[],
   opts: RunOptions = {},
 ): Promise<Run> {
-  installProxySafetyNet();
+  // Point-of-connection guard for this process (fetch + sockets) plus the
+  // dead-proxy safety net, re-asserted in case hostile env mutated it.
+  installOfflineGuard();
+  assertProxySafetyNet();
   const mayMutateHome =
     opts.env?.OCI_CLI_AUTO_PROMPT !== undefined ||
     argv.some(
@@ -221,6 +232,8 @@ export async function runInProcess(
           REQUESTS_CA_BUNDLE: httpsProxy.caCertPath,
         }
       : undefined;
+    const caseEnv = substituteEnv(opts.env, sb, fake.url, metadata);
+    assertOfflineCaseEnv(caseEnv, sb.home);
     let stdout = "";
     let stderr = "";
     let exitCode: number;
@@ -230,7 +243,7 @@ export async function runInProcess(
         env: {
           ...sb.env,
           ...proxyEnv,
-          ...substituteEnv(opts.env, sb, fake.url, metadata),
+          ...caseEnv,
         },
         cwd: sb.home,
         out: (text) => {
@@ -389,11 +402,4 @@ function captured(
       : {}),
     ...(fileModes ? { fileModes } : {}),
   };
-}
-
-let proxied = false;
-function installProxySafetyNet() {
-  if (proxied) return;
-  proxied = true;
-  for (const [k, v] of Object.entries(PROXY_ENV)) process.env[k] = v;
 }

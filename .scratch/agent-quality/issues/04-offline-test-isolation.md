@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Require explicit opt-in for live tests
 
-**Status:** ready-for-agent
+**Status:** done — sandbox env scrubbed (POSIX+Windows home/XDG/temp roots, dead ALL_PROXY/FTP_PROXY, inherited OCI/credential/CA/browser/code-injection vars stripped), runner rejects escaped case env before launch/fetch, and a bunfig preload guard checks fetch/socket destinations in the default test process; protected paths: spawned `runCli`, in-process `runInProcess`, and direct `run()` under default `bun test`, with live only on exact `BOCI_LIVE=1`.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Spawned and in-process regressions both reject escaped destinations and ignore the decoy identity.
-- [ ] Local fake HTTP, HTTPS proxy and metadata cases still work. Temporary files and environment changes are cleaned up.
-- [ ] Default discovery stays offline with BOCI_LIVE absent, 0 or false. Report the precise paths protected by the tests.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Spawned and in-process regressions both reject escaped destinations and ignore the decoy identity.
+- [x] Local fake HTTP, HTTPS proxy and metadata cases still work. Temporary files and environment changes are cleaned up.
+- [x] Default discovery stays offline with BOCI_LIVE absent, 0 or false. Report the precise paths protected by the tests.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

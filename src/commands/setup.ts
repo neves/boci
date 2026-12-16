@@ -75,8 +75,8 @@ export { type StdinReader, createStdinReader };
 /**
  * cli_util.apply_user_only_access_permissions (Unix): 0o600 for files, 0o700 for directories.
  */
-import { applyUserOnlyPermissions as applyUserOnlyAccessPermissions } from "../utils/applyUserOnlyPermissions.ts";
-import { ensureDirectory as createDirectory } from "../utils/ensureDirectory.ts";
+import { applyUserOnlyPermissions as applyUserOnlyAccessPermissions } from "../lib/applyUserOnlyPermissions.ts";
+import { ensureDirectory as createDirectory } from "../lib/ensureDirectory.ts";
 import { escapeRegExp } from "../utils/escapeRegExp.ts";
 import { generateRsaKeyPair as generateKey } from "../utils/generateRsaKeyPair.ts";
 import { publicKeyToMd5Fingerprint as publicKeyToFingerprint } from "../utils/publicKeyToMd5Fingerprint.ts";

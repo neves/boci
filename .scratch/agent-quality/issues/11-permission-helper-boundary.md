@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — moved applyUserOnlyPermissions/ensureDirectory from src/utils to src/lib (setup aliases preserved), added permission-helper-boundary regression tests; Windows sidecar assertions retained in posix-mode tests for Windows CI (unavailable on this Linux platform, simulated-platform cases pass).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] The permission chain has no generic-to-boci import, including indirect wrapper dependencies.
-- [ ] Creation, existing-directory and missing-target behavior match the baseline, including diagnostics.
-- [ ] POSIX mode tests pass locally. Windows-specific assertions are retained for Windows CI.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] The permission chain has no generic-to-boci import, including indirect wrapper dependencies.
+- [x] Creation, existing-directory and missing-target behavior match the baseline, including diagnostics.
+- [x] POSIX mode tests pass locally. Windows-specific assertions are retained for Windows CI.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

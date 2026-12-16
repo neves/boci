@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — scripts/production-import-boundaries.ts scans all 107 src/ modules in verify, rejecting test/scripts/tools/bench edges (direct, re-export, type-only, require, literal dynamic, self-reference, # imports) while spec/, package.json and inverse tooling imports pass; failing barrel fixture reproduced first, then 6/6 boundary tests, build, scoped verify (VERIFY_EXIT=0) and lint (0 problems) green.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Each prohibited destination is caught via direct and re-exported imports.
-- [ ] Valid assets and inverse tooling imports pass, and diagnostics identify the source and target.
-- [ ] Production build and current source scan succeed without a blanket exception.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Each prohibited destination is caught via direct and re-exported imports.
+- [x] Valid assets and inverse tooling imports pass, and diagnostics identify the source and target.
+- [x] Production build and current source scan succeed without a blanket exception.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

@@ -459,6 +459,9 @@ export function planVerification(
       const rest = file.slice("src/commands/".length);
       const service = (rest.split("/")[0] ?? "").replace(/\.ts$/, "");
       addUnit(...findTransitiveUnitTests(file, reverseImports));
+      // The boundary test scans the tree from disk rather than importing
+      // the command, so reverse imports alone would not select it.
+      addUnit("test/unit/production-import-boundaries.test.ts");
       needsBuild = true;
       mode = maxMode(mode, "scoped");
       if (service === "update") {
@@ -472,7 +475,10 @@ export function planVerification(
     }
 
     if (file === "src/core/registry.ts") {
-      addUnit("test/unit/registry.test.ts");
+      addUnit(
+        "test/unit/registry.test.ts",
+        "test/unit/production-import-boundaries.test.ts",
+      );
       needsBuild = true;
       mode = maxMode(mode, "scoped");
       const touched = extractRegistryTouched(opts.registryDiff ?? "");
@@ -495,6 +501,9 @@ export function planVerification(
       needsBuild = true;
       mode = maxMode(mode, "sample");
       addUnit(...findTransitiveUnitTests(file, reverseImports));
+      // The boundary test scans the tree from disk rather than importing
+      // the module, so reverse imports alone would not select it.
+      addUnit("test/unit/production-import-boundaries.test.ts");
       if (file.startsWith("src/utils/")) {
         // The boundary test scans the tree from disk rather than importing
         // the utility, so reverse imports alone would not select it.

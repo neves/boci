@@ -111,6 +111,13 @@ const steps: Step[] = [
     name: "generic-utils",
     cmd: ["bun", "scripts/generic-utility-boundaries.ts"],
   },
+  // Always, even for a scoped change: production code (src/) must not gain
+  // a dependency on tests, scripts, tools or bench, however the edit is
+  // classified.
+  {
+    name: "production-imports",
+    cmd: ["bun", "scripts/production-import-boundaries.ts"],
+  },
 ];
 
 if (plan.needsBuild) {

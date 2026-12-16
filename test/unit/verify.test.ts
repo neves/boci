@@ -68,6 +68,7 @@ describe("verify-lib change classification", () => {
     expect(plan.unitFiles).toEqual([
       "test/unit/ladder.test.ts",
       "test/unit/no-local-paths.test.ts",
+      "test/unit/production-import-boundaries.test.ts",
       "test/unit/registry.test.ts",
       "test/unit/status.test.ts",
     ]);
@@ -97,7 +98,10 @@ describe("verify-lib change classification", () => {
     expect(plan.mode).toBe("sample");
     expect(plan.needsBuild).toBe(true);
     expect(plan.allUnitTests).toBe(false);
-    expect(plan.unitFiles).toEqual(["test/unit/download.test.ts"]);
+    expect(plan.unitFiles).toEqual([
+      "test/unit/download.test.ts",
+      "test/unit/production-import-boundaries.test.ts",
+    ]);
   });
 
   test("escalates to full mode when spec, build.ts, engineSupports, or results.json is missing", () => {

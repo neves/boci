@@ -132,6 +132,15 @@ const steps: Step[] = [
     name: "suppressions",
     cmd: ["bun", "scripts/suppressions.ts"],
   },
+  // Always, even for a scoped change: a new implementation comment
+  // without checkable evidence (an ADR, a Parity case under ADR 0004, a
+  // versioned upstream symbol or an issue URL) must fail offline
+  // verification against the reviewed baseline, however the edit is
+  // classified.
+  {
+    name: "comment-policy",
+    cmd: ["bun", "scripts/comment-policy.ts"],
+  },
 ];
 
 if (plan.needsBuild) {

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — ratcheted comment-evidence policy in scripts/comment-policy.ts (verify step + 641-entry legacy baseline (649 occurrences), prune-only shrink); failing fixtures first (narrative/invalid ADR/unknown Parity fail, URL string ignored), then 8/8 'comment evidence' tests pass offline, policy run twice identical, no HTTP needed; Reference CLI/live checks unavailable and not used (offline/synthetic only).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] New unsupported prose and broken local references fail. Valid references pass offline.
-- [ ] No existing explanations are deleted mechanically and the baseline cannot expand during checks.
-- [ ] The scanner ignores strings and does not grant exemptions to compiler suppressions.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] New unsupported prose and broken local references fail. Valid references pass offline.
+- [x] No existing explanations are deleted mechanically and the baseline cannot expand during checks.
+- [x] The scanner ignores strings and does not grant exemptions to compiler suppressions.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

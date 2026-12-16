@@ -10,13 +10,14 @@ Thank you for helping make `boci` a faithful, fast drop-in replacement for the O
 
 ## Running Verification Checks
 
-Run the full verification suite before opening a PR:
+Run verification before opening a PR (see the authoritative summary in [`AGENTS.md`](AGENTS.md)):
 
 ```console
-$ bun run verify
+$ bun run verify                            # change-aware: scoped to your diff
+$ mise exec -- bun lint --max-warnings=0    # lint is separate from verify
 ```
 
-This runs formatting checks (`bun fmt --check`), TypeScript type checking (`bun check`), compiles `dist/boci`, and executes all unit and parity tests (including generated cases) against `dist/boci`.
+Local `bun run verify` always runs formatting (`bun fmt --check`), type checking (`bun check`), and the ratchet checks, but builds `dist/boci` and runs tests only as your diff requires: a docs-only change selects no parity cases and skips the build, one command edit is `scoped`, a core edit is `sample`. It prints its mode (`[mode: reason]`) — report that scope, not "full". For every unit test and every parity case (generated included) selected, run `bun run verify --full`; CI runs that full selection on Linux, macOS, and Windows. Selecting every case still spawns only a sample of them against the binary; `bun run test:dist` is the all-process path where every runnable parity case spawns `dist/boci` (no unit tests).
 
 For fast offline iteration while developing:
 
@@ -24,6 +25,7 @@ For fast offline iteration while developing:
 $ bun test                                  # unit tests + hand-written parity cases
 $ bun test test/unit/<file>.test.ts         # single unit test file
 $ bun test test/parity -t '<id or key>'     # single parity case
+$ BOCI_PARITY_ALL=1 bun test test/parity -t '<id>'   # single generated case
 ```
 
 ## Adding Parity Test Cases

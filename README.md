@@ -185,9 +185,11 @@ bun run build
 | ----------------------- | ----------------------------------------------------------- |
 | `bun run extract`       | Regenerate `spec/` from the pinned oci-cli (needs `uv`)     |
 | `bun run status`        | Parity progress per service and ladder rung                 |
-| `bun test`              | Offline test suite (never touches the network or `~/.oci`)  |
-| `bun run verify`        | Run checks for affected files (add `--full` for all cases)  |
-| `mise exec -- bun lint` | Lint the codebase with Bun canary (`mise.toml`)             |
+| `bun test`              | Offline unit + hand-written parity (generated cases opt-in) |
+| `bun run verify`        | Checks scoped to your diff; `--full` selects every case     |
+| `bun run verify --full` | All unit tests + every parity case selected (sample spawns) |
+| `bun run test:dist`     | Every runnable parity case spawned against `dist/boci`      |
+| `mise exec -- bun lint` | Lint with Bun canary (`mise.toml`); separate from `verify`  |
 | `bun run fuzz`          | Differential fuzzing against the reference `oci` CLI        |
 | `bun run parity:live`   | Record or confirm parity against the profile in `.env.test` |
 | `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |

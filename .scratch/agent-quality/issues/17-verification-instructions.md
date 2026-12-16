@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — AGENTS.md is the authoritative verification summary (scoped/sample/none vs `--full` selection vs `test:dist` all-spawn, build skipping, separate lint, CI full); CONTRIBUTING/README cross-reference it; contract tests added in `test/unit/verify.test.ts`.
 
 ## Starting context
 
@@ -36,7 +36,11 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] All six scenarios map to supported commands and make no false coverage claims.
-- [ ] Planner tests pass and the agent entry points agree on offline versus live execution.
-- [ ] The patch changes guidance or its regression checks only, with no change to verification selection.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] All six scenarios map to supported commands and make no false coverage claims.
+- [x] Planner tests pass and the agent entry points agree on offline versus live execution.
+- [x] The patch changes guidance or its regression checks only, with no change to verification selection.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+
+## Validation note
+
+Initial mismatch: AGENTS/CONTRIBUTING claimed local `bun run verify` always builds and runs every parity case, but `planVerification(["AGENTS.md","README.md"])` is mode `none` with `needsBuild: false` (also with no cached results) — the new contract test failed on the missing `bun run verify --full`/`test:dist` guidance, then passed after the doc fix. Scenarios: one command edit → `scoped`; core edit → `sample`; missing `results.json` with parity selected → full (docs-only stays `none`); CI plain verify → full via `CI`/`GITHUB_ACTIONS` (docs-only paths may skip CI); generated-only → `BOCI_PARITY_ALL=1 bun test test/parity -t '<id>'`; binary-only → `bun run test:dist` (`BOCI_PARITY_SPAWN=all`, parity only). Dry walkthrough only for build/publish paths; no live command run. `mise exec` unavailable here (age-encrypted env, no key), so lint ran via the same pinned canary line directly.

@@ -123,6 +123,75 @@ describe("verify-lib change classification", () => {
       }).mode,
     ).toBe("full");
   });
+
+  test("docs-only changes select no parity and skip the build, even with no cached results", () => {
+    for (const hasResultsFile of [true, false]) {
+      const plan = planVerification(["AGENTS.md", "README.md"], {
+        hasResultsFile,
+      });
+      expect(plan.mode).toBe("none");
+      expect(plan.needsBuild).toBe(false);
+      expect(plan.allUnitTests).toBe(false);
+      expect(plan.unitFiles).toEqual([]);
+    }
+  });
+
+  test("explicit full and no diff select everything; an unknown file escalates to sample with all unit tests", () => {
+    const explicit = planVerification(["AGENTS.md"], { full: true });
+    expect(explicit.mode).toBe("full");
+    expect(explicit.needsBuild).toBe(true);
+    expect(explicit.allUnitTests).toBe(true);
+    expect(planVerification([], { hasResultsFile: true }).mode).toBe("full");
+
+    const unknown = planVerification(["some-new-thing.xyz"], {
+      hasResultsFile: true,
+    });
+    expect(unknown.mode).toBe("sample");
+    expect(unknown.needsBuild).toBe(true);
+    expect(unknown.allUnitTests).toBe(true);
+  });
+});
+
+describe("verification instructions match the implementation", () => {
+  const root = `${import.meta.dir}/../..`;
+
+  test("scripts keep full selection, all-process binary runs, and live opt-in distinct", async () => {
+    const pkg = await Bun.file(`${root}/package.json`).json();
+    expect(pkg.scripts.verify).toBe("bun scripts/verify.ts");
+    expect(pkg.scripts["test:dist"]).toContain("bun run build");
+    expect(pkg.scripts["test:dist"]).toContain("BOCI_BIN=dist/boci");
+    expect(pkg.scripts["test:dist"]).toContain("BOCI_PARITY_ALL=1");
+    expect(pkg.scripts["test:dist"]).toContain("BOCI_PARITY_SPAWN=all");
+    expect(pkg.scripts["parity:live"]).toContain("BOCI_LIVE=1");
+
+    const verify = await Bun.file(`${root}/scripts/verify.ts`).text();
+    expect(verify).toContain("values.full");
+    expect(verify).toContain('BOCI_VERIFY_FULL === "1"');
+    expect(verify).toContain("Bun.env.CI");
+    expect(verify).toContain("Bun.env.GITHUB_ACTIONS");
+  });
+
+  test("agent entry points describe scoped local verify, not an unconditional full run", async () => {
+    const agents = await Bun.file(`${root}/AGENTS.md`).text();
+    const contributing = await Bun.file(`${root}/CONTRIBUTING.md`).text();
+    const readme = await Bun.file(`${root}/README.md`).text();
+
+    for (const text of [agents, contributing, readme]) {
+      expect(text).toContain("bun run verify --full");
+      expect(text).toContain("bun run test:dist");
+    }
+    expect(agents).toContain("BOCI_PARITY_SPAWN=all");
+    expect(agents.toLowerCase()).toContain("scoped");
+    expect(agents.toLowerCase()).toContain("sample");
+    expect(agents).not.toContain(
+      "with every Parity case, generated ones included, against the compiled",
+    );
+    expect(contributing).not.toContain(
+      "compiles `dist/boci`, and executes all unit and parity tests",
+    );
+    expect(agents).toContain("BOCI_PARITY_ALL=1");
+    expect(agents).toContain("bun run parity:live");
+  });
 });
 
 describe("verify-lib parity case selection", () => {

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — Parity validates each Golden's Reference CLI version (exact REFERENCE_VERSION) before launch via launchWithValidGolden, incl. requestOnly/golden-disabled; raw loadGolden unchanged for generator repair, Recordings untouched.
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Only matching versions reach execution. Missing or mismatched versions identify the affected case.
-- [ ] All current Goldens pass without regeneration. Existing hash mismatch and missing Golden tests still fail as expected.
-- [ ] No installed OCI binary is needed to validate committed artifacts.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Only matching versions reach execution. Missing or mismatched versions identify the affected case.
+- [x] All current Goldens pass without regeneration. Existing hash mismatch and missing Golden tests still fail as expected.
+- [x] No installed OCI binary is needed to validate committed artifacts.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

@@ -12,10 +12,10 @@ import {
   selectParityCases,
 } from "../../scripts/verify-lib.ts";
 import {
-  caseHash,
   withBrowserCallbackPort,
   includeGeneratedCases,
   isGeneratedCaseFile,
+  launchWithValidGolden,
   loadCasesWithFiles,
   loadGolden,
   RESULTS_FILE,
@@ -170,15 +170,6 @@ async function runParityCase(c: (typeof cases)[number]) {
   active++;
   showProgress();
   try {
-    const golden = await loadGolden(c);
-    expect(
-      golden,
-      `missing golden: run \`bun run golden --filter ${c.id}\``,
-    ).toBeDefined();
-    expect(
-      golden?.caseHash,
-      `stale golden: run \`bun run golden --filter ${c.id}\``,
-    ).toBe(caseHash(c));
     const captureFiles = c.expect?.files
       ? Object.keys(c.expect.files)
       : undefined;
@@ -189,9 +180,16 @@ async function runParityCase(c: (typeof cases)[number]) {
       captureFiles || captureFileModes
         ? { ...c, captureFiles, captureFileModes }
         : c;
-    const run = spawnsProcess(c)
-      ? await runCli(CLIS.boci, c.argv, runOpts)
-      : await runInProcess(c.argv, runOpts);
+    // Missing, wrong-version and stale Goldens reject here, before boci
+    // launches — requestOnly and expect.golden === false included.
+    const { golden, result: run } = await launchWithValidGolden(
+      c,
+      await loadGolden(c),
+      () =>
+        spawnsProcess(c)
+          ? runCli(CLIS.boci, c.argv, runOpts)
+          : runInProcess(c.argv, runOpts),
+    );
     const want = c.expect ?? {};
     if (want.exitCode !== undefined) expect(run.exitCode).toBe(want.exitCode);
     if (want.stdout !== undefined) expect(run.stdout).toBe(want.stdout);
@@ -227,7 +225,7 @@ async function runParityCase(c: (typeof cases)[number]) {
     }
     if (c.requestOnly) {
       const actual = normalizeRun(run);
-      const expected = remask(golden!.observed);
+      const expected = remask(golden.observed);
       try {
         expect(requestOnlyMismatch(actual, expected), c.id).toBeUndefined();
         expect(actual.requests).toEqual(expected.requests);
@@ -239,9 +237,7 @@ async function runParityCase(c: (typeof cases)[number]) {
       return;
     }
     try {
-      expect(normalizeRun(run)).toEqual(
-        remask(golden?.observed as never) as never,
-      );
+      expect(normalizeRun(run)).toEqual(remask(golden.observed));
       record(c.key, true);
     } catch (e) {
       record(c.key, false);

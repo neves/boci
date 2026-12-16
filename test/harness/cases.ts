@@ -2,6 +2,7 @@
 //  - test/parity/cases/*.json: arrays of ParityCase, hand-written or generated.
 //  - test/parity/golden/<id>.json: the Reference CLI's normalised observation for that case.
 import { join } from "node:path";
+import { REFERENCE_VERSION } from "../../src/core/version.ts";
 import type { NormalizedRun } from "./compare.ts";
 import type { Reply } from "./fake-endpoint.ts";
 import type { MetadataServiceOptions } from "./fake-metadata.ts";
@@ -121,6 +122,52 @@ export const goldenPath = (id: string) => join(GOLDEN_DIR, `${id}.json`);
 export async function loadGolden(c: ParityCase): Promise<Golden | undefined> {
   const file = Bun.file(goldenPath(c.id));
   return (await file.exists()) ? ((await file.json()) as Golden) : undefined;
+}
+
+// loadGolden stays raw so the generator (scripts/golden.ts) can read and
+// repair missing, stale or outdated Goldens; Parity gates on validateGolden
+// instead. Historical Recordings never pass through here and keep the
+// Reference CLI version they were recorded with.
+const observedVersion = (version: unknown): string =>
+  version === undefined
+    ? "<missing>"
+    : version === ""
+      ? "<empty>"
+      : typeof version === "string"
+        ? version
+        : (JSON.stringify(version) ?? String(version));
+
+/** The Golden Parity may run against: present, recorded by the current
+ * Reference CLI version, and hashed from the current case definition. */
+export function validateGolden(
+  c: ParityCase,
+  golden: Golden | undefined,
+): Golden {
+  if (!golden)
+    throw new Error(
+      `missing golden for ${c.id}: run \`bun run golden --filter ${c.id}\``,
+    );
+  if (golden.referenceVersion !== REFERENCE_VERSION)
+    throw new Error(
+      `golden reference version mismatch for ${c.id}: expected ${REFERENCE_VERSION}, observed ${observedVersion(golden.referenceVersion)}: run \`bun run golden --filter ${c.id}\``,
+    );
+  if (golden.caseHash !== caseHash(c))
+    throw new Error(
+      `stale golden for ${c.id}: run \`bun run golden --filter ${c.id}\``,
+    );
+  return golden;
+}
+
+/** Validate the Golden before launching boci, so no case shape (requestOnly,
+ * expect.golden === false, …) reaches execution or an early return on a
+ * missing or wrong-version Golden. */
+export async function launchWithValidGolden<T>(
+  c: ParityCase,
+  golden: Golden | undefined,
+  launch: (golden: Golden) => Promise<T> | T,
+): Promise<{ golden: Golden; result: T }> {
+  const valid = validateGolden(c, golden);
+  return { golden: valid, result: await launch(valid) };
 }
 
 // The reference and boci both bind the fixed browser callback port.

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — syntax-aware unsafe-assertion budget wired into verify: scripts/unsafe-assertions.ts + reviewed baseline inventory (12 existing `as never` occurrences, keyed by path/rule/local syntax with multiplicity; stale entries fail, `--prune-baseline` only shrinks). Failing check first: `bun test test/unit -t 'unsafe assertion budget'` failed (module missing), then 9/9 pass incl. same-count relocation, duplicate-reuse, stale-entry and quoted-string cases; verify 7/7 (scoped, 36 tests) and canary `bun lint` 0 problems (`mise exec` unavailable here: age-encrypted NPM_TOKEN, no key — same pinned canary run directly).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] An extra or relocated unsafe cast fails even when total counts stay flat.
-- [ ] Deleting a legacy cast and its baseline entry passes. A stale entry fails.
-- [ ] Current code passes and display strings do not produce violations.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] An extra or relocated unsafe cast fails even when total counts stay flat.
+- [x] Deleting a legacy cast and its baseline entry passes. A stale entry fails.
+- [x] Current code passes and display strings do not produce violations.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

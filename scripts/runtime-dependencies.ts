@@ -307,11 +307,12 @@ export function checkRuntimeTree(root: string): string[] {
 // Type-only imports are still checked: production source must not reference
 // a non-allowlisted package at all, even in a position the transpiler erases.
 
-type Token = {
+export type SourceToken = {
   type: "id" | "string" | "template" | "number" | "regex" | "punct";
   value: string;
   line: number;
 };
+type Token = SourceToken;
 
 const REGEX_AFTER_ID = new Set([
   "return",
@@ -561,6 +562,16 @@ function tokenize(text: string): Token[] {
     }
   }
   return tokens;
+}
+
+/**
+ * Tokenizes TypeScript source, skipping comments and keeping strings,
+ * template text and regex literals as single tokens. Shared with the
+ * unsafe-assertion budget (scripts/unsafe-assertions.ts) so both syntax
+ * checks agree on what is code and what is display text.
+ */
+export function tokenizeSource(text: string): SourceToken[] {
+  return tokenize(text);
 }
 
 export function scanModuleLoads(text: string): {

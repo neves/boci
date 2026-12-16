@@ -118,6 +118,13 @@ const steps: Step[] = [
     name: "production-imports",
     cmd: ["bun", "scripts/production-import-boundaries.ts"],
   },
+  // Always, even for a scoped change: a new `as any`/`as never` cast must
+  // fail offline verification against the reviewed baseline inventory,
+  // however the edit is classified.
+  {
+    name: "unsafe-assertions",
+    cmd: ["bun", "scripts/unsafe-assertions.ts"],
+  },
 ];
 
 if (plan.needsBuild) {

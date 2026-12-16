@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — Parity case JSON is structurally validated at load (file/index/ID/field diagnostics, closed schemas, legacy `expected` retained); corpus IDs unchanged (1517 default / 11603 generated).
 
 ## Starting context
 
@@ -36,7 +36,7 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Every invalid fixture fails before CLI execution with a precise diagnostic.
-- [ ] Handwritten and generated cases accepted before the change still load with the same IDs and ordering.
-- [ ] Default discovery continues to skip generated cases. No runtime dependency or duplicate schema package is added.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Every invalid fixture fails before CLI execution with a precise diagnostic.
+- [x] Handwritten and generated cases accepted before the change still load with the same IDs and ordering.
+- [x] Default discovery continues to skip generated cases. No runtime dependency or duplicate schema package is added.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.

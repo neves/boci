@@ -5,10 +5,9 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
-  RECORDINGS_DIR,
+  persistRecording,
   type Recording,
   recordLive,
-  scrub,
 } from "../test/harness/record.ts";
 import { CLIS } from "../test/harness/runner.ts";
 
@@ -25,11 +24,17 @@ if (!profile)
     "BOCI_TEST_PROFILE missing: run via `bun run record` (loads .env.test)",
   );
 
-// Secrets to scrub: the profile's fingerprint and the tenancy's namespace.
+// Secrets to scrub and then validate against: the profile's fingerprint,
+// tenancy and user OCIDs, and the tenancy's namespace.
 const config = await Bun.file(join(homedir(), ".oci", "config")).text();
 const section =
   config.split(/^\[/m).find((s) => s.startsWith(`${profile}]`)) ?? "";
-const fingerprint = /^fingerprint\s*=\s*(\S+)/m.exec(section)?.[1];
+const profileValue = (key: string) =>
+  new RegExp(`^${key}\\s*=\\s*(\\S+)`, "m").exec(section)?.[1];
+const fingerprint = profileValue("fingerprint");
+const ocids = [profileValue("tenancy"), profileValue("user")].filter(
+  (value): value is string => value !== undefined,
+);
 const ns = await recordLive(["os", "ns", "get"], profile);
 const namespace = (JSON.parse(ns.stdout) as { data: string }).data;
 
@@ -42,15 +47,9 @@ const recording: Recording = {
   referenceVersion: (await Bun.$`${CLIS.oci} --version`.text()).trim(),
   exchanges: run.exchanges,
 };
-const text = scrub(JSON.stringify(recording, null, 2), {
-  namespace,
-  fingerprint,
-});
-for (const secret of [namespace, fingerprint]) {
-  if (secret && text.includes(secret))
-    throw new Error("scrub failed: a secret is still present");
-}
-await Bun.write(join(RECORDINGS_DIR, `${id}.json`), `${text}\n`);
+// Scrub, validate against the known secrets, and only then write; a leak
+// scrub could not rewrite rejects here and nothing is persisted.
+await persistRecording(recording, { namespace, fingerprint, ocids });
 console.log(
   `recorded ${run.exchanges.length} exchange(s) → test/recordings/${id}.json`,
 );

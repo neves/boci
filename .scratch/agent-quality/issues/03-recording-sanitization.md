@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done — persistRecording scrubs, validates (known secrets at write time, recognizable fake forms offline) and only then writes; both Recording writers use it and every committed Recording is scanned offline.
 
 ## Starting context
 
@@ -36,7 +36,15 @@ Run from the repository root with live opt-in and OCI fallback disabled. Never u
 
 ## Acceptance criteria
 
-- [ ] Each injected leak is caught and never printed, and sanitized counterparts pass.
-- [ ] Every committed Recording passes the offline scan and curated replay remains green.
-- [ ] Validation is on the actual persistence path and does not depend on workstation credentials.
-- [ ] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+- [x] Each injected leak is caught and never printed, and sanitized counterparts pass.
+- [x] Every committed Recording passes the offline scan and curated replay remains green.
+- [x] Validation is on the actual persistence path and does not depend on workstation credentials.
+- [x] Report the failing example, the successful rerun and any checks unavailable on this platform. Keep all tests offline and use synthetic identities only.
+
+## Completion notes
+
+- Failing example first: `bun test test/unit -t 'recording sanitization'` failed with `Export named 'persistRecording' not found` (0 pass, 1 error); after the change the same command passes (11 tests: synthetic leak cases in `test/unit/scrub.test.ts` plus the committed-Recording scan in `test/unit/recordings.test.ts`), and `bun test test/unit/scrub.test.ts test/unit/recordings.test.ts` passes with curated replay green. All offline, synthetic identities only, live opt-in disabled; no OCI contact.
+- Leaks rejected before any write (fake sink asserts zero writes, error names only Recording id + field): percent-encoded OCID, unicode-escaped OCID in nested response text, upper-case fingerprint, namespace embedded in other text, percent-encoded namespace in the URL path, a signature scrub cannot rewrite, identifiers in a base64 body; offline scan also rejects unknown namespace/fingerprint/signature/region-OCID values in identity fields, argv and URL. Sanitized counterparts persist once, preserving unrelated text, structure and deterministic fake IDs for repeated references.
+- Which checks need the original secrets is documented in `test/harness/record.ts`: raw namespace/fingerprint/tenancy/user OCIDs anywhere (including embedded) are checked only while recording; offline, recognizable fake forms in identity-bearing fields are enforced, and an arbitrary unknown namespace in prose cannot be inferred reliably.
+- Gates: `~/workspace/boci-verify.sh` ended `VERIFY_EXIT=0` (4/4; verify selected sample scope — 8 unit files, 2,335 tests across 9 files — after its parity-timeout retry; two unrelated artifacts parity cases timed out at 5s on earlier attempts and passed on retry). Lint via the pinned bun canary: 0 problems.
+- Unavailable on this platform: `mise exec -- bun lint` (age-encrypted NPM_TOKEN, no key) — ran the same bun canary line mise pins directly, 0 problems. Live recording was not run (never live); the live writer is type-checked and shares `persistRecording` with the tested path. `.live-parity/` output is gitignored real-account output by design, not a committed Recording, and is out of scope.

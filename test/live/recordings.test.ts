@@ -9,7 +9,7 @@ import {
   TEST_BUCKET_TAG,
 } from "../harness/bucket-cleanup.ts";
 import { isLiveOptIn, requireLiveProfile } from "../harness/live-opt-in.ts";
-import { RECORDINGS_DIR, recordLive, scrub } from "../harness/record.ts";
+import { persistRecording, recordLive } from "../harness/record.ts";
 
 const profile = Bun.env.BOCI_TEST_PROFILE;
 const ROOT = join(import.meta.dir, "..", "..");
@@ -47,7 +47,12 @@ test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
     const config = await Bun.file(join(homedir(), ".oci", "config")).text();
     const section =
       config.split(/^\[/m).find((s) => s.startsWith(`${liveProfile}]`)) ?? "";
-    const fingerprint = /^fingerprint\s*=\s*(\S+)/m.exec(section)?.[1];
+    const profileSecret = (key: string) =>
+      new RegExp(`^${key}\\s*=\\s*(\\S+)`, "m").exec(section)?.[1];
+    const fingerprint = profileSecret("fingerprint");
+    const ocids = [profileSecret("tenancy"), profileSecret("user")].filter(
+      (value): value is string => value !== undefined,
+    );
 
     // Region enumeration is tenant independent. The get is targeted at OCI's
     // stable capability schema singleton and does not create or modify resources.
@@ -65,22 +70,16 @@ test.skipIf(!isLiveOptIn(Bun.env.BOCI_LIVE))(
     for (const { id, argv } of recordings) {
       const run = await recordLive([...argv], liveProfile);
       expect(run.exitCode).toBe(0);
-      const text = scrub(
-        JSON.stringify(
-          {
-            id,
-            argv,
-            referenceVersion: REFERENCE_VERSION,
-            exchanges: run.exchanges,
-          },
-          null,
-          2,
-        ),
-        { namespace, fingerprint },
+      // Scrub, validate against the known secrets, and only then write.
+      await persistRecording(
+        {
+          id,
+          argv: [...argv],
+          referenceVersion: REFERENCE_VERSION,
+          exchanges: run.exchanges,
+        },
+        { namespace, fingerprint, ocids },
       );
-      expect(text).not.toContain(namespace);
-      if (fingerprint) expect(text).not.toContain(fingerprint);
-      await Bun.write(join(RECORDINGS_DIR, `${id}.json`), `${text}\n`);
     }
   },
 );

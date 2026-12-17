@@ -57,6 +57,28 @@ test("engine supports generated actions without request bodies", async () => {
   expect(engineSupports(stop!)).toBe(true);
 });
 
+test("engine supports generated writes whose body options are all complex", async () => {
+  const examples: [string, string][] = [
+    ["data-safe", "masking-column patch"],
+    ["data-safe", "security-assessment patch-checks"],
+    ["db", "console-connection update"],
+    ["data-safe", "target-database activate"],
+  ];
+  for (const [service, key] of examples) {
+    const command = (await loadService(service)).commands[key];
+    const bodyBindings = (command?.bindings ?? []).filter(
+      (binding) => binding.target === "body",
+    );
+    expect(bodyBindings.length).toBeGreaterThan(0);
+    for (const binding of bodyBindings)
+      expect(
+        command?.params?.find((param) => param.name === binding.param)?.type,
+      ).toBe("complex type");
+    expect(engineSupports(command!)).toBe(true);
+    expect(isImplemented(`${service} ${key}`, command)).toBe(true);
+  }
+});
+
 test("engine supports generated commands with a direct body parameter", async () => {
   const { commands } = await loadService("data-science");
   const upload = commands["model update-model-custom-metadatum-artifact"];

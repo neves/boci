@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done — complex-only bodies already enabled in dd448aa9 (engine rule + generated cases + `complex-only-bodies.json`); re-verified: all 309 generated complex-only writes (308 at filing) have Parity cases and pass, `EXCLUDED` empty; added a registry regression test pinning the brief's four examples.
 
 ## Context for the implementer
 
@@ -15,6 +15,6 @@
 
 ## Acceptance criteria
 
-- [ ] All 308 commands verified or in `EXCLUDED` with a reason.
-- [ ] One commit per failure cause; more than ~3 causes → follow-up tickets for the rest.
-- [ ] `bun run verify` green.
+- [x] All 308 commands verified or in `EXCLUDED` with a reason.
+- [x] One commit per failure cause; more than ~3 causes → follow-up tickets for the rest.
+- [x] `bun run verify` green.

@@ -99,6 +99,7 @@ function hostileEnv(decoyHome: string, captureUrl: string) {
     NODE_EXTRA_CA_CERTS: join(decoyHome, "ca.pem"),
     BROWSER: join(decoyHome, "browser"),
     DISPLAY: ":99",
+    TERM: "xterm-256color",
     AWS_SECRET_ACCESS_KEY: "decoy-secret",
     BOCI_OFFLINE_SENTINEL_TOKEN: "decoy-token",
   };
@@ -143,6 +144,7 @@ test("offline isolation: sandbox env ignores hostile inherited home, config, pro
   expect(env.NODE_EXTRA_CA_CERTS).toBeUndefined();
   expect(env.BROWSER).not.toContain(decoy.home);
   expect(env.DISPLAY).toBeUndefined();
+  expect(env.TERM).toBe("dumb");
   expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
   expect(env.BOCI_OFFLINE_SENTINEL_TOKEN).toBeUndefined();
   expect(capture.requests).toEqual([]);

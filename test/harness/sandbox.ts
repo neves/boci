@@ -215,6 +215,14 @@ export async function createSandbox(
     NODE_USE_ENV_PROXY: "1",
     LC_ALL: "C.UTF-8",
     TZ: "UTC",
+    // TERM=dumb selects prompt_toolkit 3.0.43's dumb prompt
+    // (prompt_toolkit.shortcuts.prompt.PromptSession.prompt), the only mode
+    // in which the Reference CLI prints the "> oci " interactive prompt to
+    // a pipe, as recorded in Parity: leading-dash-bare-i. Any other TERM
+    // renders through the full application and emits no prompt prefix when
+    // stdin is not a terminal, so inheriting TERM made goldens and fuzz
+    // results depend on the recording machine.
+    TERM: "dumb",
     BOCI_SETUP_PLATFORM: "linux",
     ...PROXY_ENV,
   });

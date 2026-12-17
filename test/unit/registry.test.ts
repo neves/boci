@@ -122,6 +122,27 @@ test("engine supports Tier A reads, bodyless deletes and writes", async () => {
   expect(isImplemented("data-safe private-endpoint update", update)).toBe(true);
 });
 
+test("every Tier A read and bodyless delete is implemented", async () => {
+  const index = await loadIndex();
+  const withoutCommands = new Set(index.servicesWithoutCommands);
+  const counts = { GET: 0, HEAD: 0, DELETE: 0 };
+  for (const service of Object.keys(index.services)) {
+    if (withoutCommands.has(service)) continue;
+    const { commands } = await loadService(service);
+    for (const [name, command] of Object.entries(commands)) {
+      if (command.kind !== "custom" || command.tier !== "A") continue;
+      const http = command.operation?.http;
+      if (http !== "GET" && http !== "HEAD" && http !== "DELETE") continue;
+      if (http === "DELETE" && command.operation?.body !== undefined) continue;
+      counts[http]++;
+      expect(isImplemented(`${service} ${name}`, command)).toBe(true);
+    }
+  }
+  expect(counts.GET).toBeGreaterThan(150);
+  expect(counts.HEAD).toBeGreaterThan(0);
+  expect(counts.DELETE).toBeGreaterThan(50);
+});
+
 test("engine supports compiled Tier C SDK-direct commands", async () => {
   const iam = await loadService("iam");
   const reactivate = iam.commands["tag reactivate"];

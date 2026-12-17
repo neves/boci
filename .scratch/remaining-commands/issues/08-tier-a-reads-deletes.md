@@ -4,7 +4,7 @@
 
 **Blocked by:** 07: Tier A tracer bullet.
 
-**Status:** ready-for-agent
+**Status:** done — already implemented in a6168e4d (gate removed, cases+goldens generated); re-verified 2026-12-16: all 226 Tier A reads/deletes (169 GET, 1 HEAD, 56 bodyless DELETE) are engine-supported, pass Parity (results.json), `EXCLUDED` empty, no follow-ups needed (`iam compartment list` is Tier C, verified separately); added exhaustive registry regression test; `bun run ladder sync` ticked 0.
 
 ## Context for the implementer
 
@@ -15,6 +15,6 @@
 
 ## Acceptance criteria
 
-- [ ] Every Tier A read/delete is verified, excluded with reason, or covered by a filed follow-up ticket.
-- [ ] One commit per cause. `bun run ladder sync` run and committed.
-- [ ] `bun run verify` green.
+- [x] Every Tier A read/delete is verified, excluded with reason, or covered by a filed follow-up ticket.
+- [x] One commit per cause. `bun run ladder sync` run and committed.
+- [x] `bun run verify` green.

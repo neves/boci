@@ -7,3 +7,4 @@ export * from "./os/bulk_upload.ts";
 export * from "./os/bulk_download.ts";
 export * from "./os/bulk_delete.ts";
 export * from "./os/sync.ts";
+export * from "./os/sync_walk.ts";

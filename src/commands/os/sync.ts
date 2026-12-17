@@ -40,20 +40,22 @@ import {
   formatBulkProgressLabel,
   guessContentTypeOptional,
   normalizeStringArray,
-  parseIsoTimeTruncatedToSeconds,
   pyDirname,
   pyPathJoin,
   readEncryptionKeyHeaders,
   readPartFromFile,
-  requiresSync,
   resolveMultipartPartSize,
   resolveOsNamespace,
   stripQuery,
   usageError,
-  walkDirectoryBottomUpForDelete,
-  walkDirectoryForSyncUpload,
 } from "./shared.ts";
 import { createSyncDownloadTransferHelpers } from "./sync_download_transfers.ts";
+import {
+  parseIsoTimeTruncatedToSeconds,
+  requiresSync,
+  walkDirectoryBottomUpForDelete,
+  walkDirectoryForSyncUpload,
+} from "./sync_walk.ts";
 export async function runOsObjectSync(
   io: Invocation,
   opts: OsObjectPutOptions,

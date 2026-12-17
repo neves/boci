@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Handler registry with lazy dispatch.
 
-**Status:** ready-for-agent
+**Status:** done — feature split already landed in 13a18b35; extracted sync walk/requires-sync helpers from shared.ts (1,216 lines) into os/sync_walk.ts so no module exceeds ~1,200 lines, no behaviour change.
 
 ## Context for the implementer
 
@@ -15,6 +15,6 @@
 
 ## Acceptance criteria
 
-- [ ] No module in the new directory exceeds ~1,200 lines.
-- [ ] All `os object *` Parity cases pass unchanged.
-- [ ] `bun run verify` green. Commit message: `refactor: split os commands by feature`.
+- [x] No module in the new directory exceeds ~1,200 lines.
+- [x] All `os object *` Parity cases pass unchanged. (298 pass via `bun test test/parity -t 'os object'`.)
+- [x] `bun run verify` green (via boci-verify.sh as non-root; lint 0 problems). Commit message: `refactor: split os commands by feature`.

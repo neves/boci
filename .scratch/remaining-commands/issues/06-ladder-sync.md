@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done — already implemented in 7acf5e1a (`syncItems` + `ladder sync` wiring + unit tests); verified 2026-12-16: unit tests pass, `bun run ladder sync` ticked 0 on the current repo, and the one-line documentation now lives in `.agents/skills/ladder-iteration/SKILL.md` next to `ladder tick` (moved out of AGENTS.md "Token budget" by 51d3887d, which keeps per-workflow commands in skills).
 
 ## Context for the implementer
 
@@ -14,7 +14,7 @@
 
 ## Acceptance criteria
 
-- [ ] Unit test: ticks verified items, leaves unverified and non-command items alone, idempotent on a second run.
-- [ ] Running it on the current repo changes nothing (or only items that are genuinely verified).
-- [ ] Documented in one line in AGENTS.md "Token budget" next to `ladder tick`.
-- [ ] `bun run verify` green.
+- [x] Unit test: ticks verified items, leaves unverified and non-command items alone, idempotent on a second run.
+- [x] Running it on the current repo changes nothing (or only items that are genuinely verified).
+- [x] Documented in one line in AGENTS.md "Token budget" next to `ladder tick`.
+- [x] `bun run verify` green.

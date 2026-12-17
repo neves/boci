@@ -131,13 +131,13 @@ describe("GitHub Actions workflows", () => {
     expect(run).not.toContain("BOCI_LIVE");
   });
 
-  test("ci.yml runs verify across ubuntu-latest, macos-26-intel, and windows-latest", () => {
+  test("ci.yml runs verify across Ubuntu, Apple Silicon macOS, and Windows", () => {
     const ci = parseWorkflow("ci.yml");
     const verify = ci.jobs?.verify;
     expect(verify).toBeDefined();
     expect(verify?.strategy?.matrix?.os).toEqual([
       "ubuntu-latest",
-      "macos-26-intel",
+      "macos-26",
       "windows-latest",
     ]);
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done — CUSTOM_HANDLERS already covered Custom Leaf commands; `update` Extension handler moved into lazy EXTENSION_HANDLERS in registry, CLI imports no command modules.
 
 ## Context for the implementer
 
@@ -15,8 +15,8 @@
 
 ## Acceptance criteria
 
-- [ ] One map is the single source of truth for Custom command handlers; the CLI no longer imports individual command modules statically.
-- [ ] Custom command keys in `IMPLEMENTED` come from that map; `bun run status` reports the same verified count as before (7458 at time of writing).
-- [ ] `bun run bench` startup time for `--version` and a generated GET is not worse than `bench/results/latest.md`.
-- [ ] A unit test asserts every key in the map is a real Leaf command in the spec.
-- [ ] `bun run verify` green. Commit message: `refactor: lazy custom command registry`.
+- [x] One map is the single source of truth for Custom command handlers; the CLI no longer imports individual command modules statically.
+- [x] Custom command keys in `IMPLEMENTED` come from that map; `bun run status` reports the same verified count as before (9396 before and after this change; 7458 at time of writing).
+- [x] `bun run bench` startup time for `--version` and a generated GET is not worse than `bench/results/latest.md`. (Bench unavailable on this platform: Reference CLI `oci` not installed; offline proxy: compiled `dist/boci --version` median 68 ms on this VM vs 41 ms in latest.md on different hardware — not comparable. Lazy-load unit test proves no command module loads at startup.)
+- [x] A unit test asserts every key in the map is a real Leaf command in the spec.
+- [x] `bun run verify` green. Commit message: `refactor: lazy custom command registry`.

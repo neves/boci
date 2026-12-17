@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   CUSTOM_HANDLERS,
+  EXTENSION_HANDLERS,
   engineSupports,
   isImplemented,
 } from "../../src/core/registry.ts";
@@ -21,6 +22,31 @@ test("every key in CUSTOM_HANDLERS is a real custom Leaf command in the spec", a
     expect(cmd?.kind).toBe("custom");
     expect(isImplemented(key, cmd)).toBe(true);
   }
+});
+
+test("extension handlers register lazily outside the Leaf command map", async () => {
+  expect([...EXTENSION_HANDLERS.keys()]).toEqual(["update"]);
+  expect(CUSTOM_HANDLERS.has("update")).toBe(false);
+  let out = "";
+  const handler = EXTENSION_HANDLERS.get("update")!;
+  await expect(
+    handler(
+      {
+        argv: ["update", "--help"],
+        env: {},
+        cwd: process.cwd(),
+        out: (t) => {
+          out += t;
+        },
+        err: () => {},
+        isTTY: () => false,
+        columns: () => undefined,
+      },
+      ["--help"],
+      true,
+    ),
+  ).rejects.toMatchObject({ code: 0 });
+  expect(out).toContain("Usage: oci update [OPTIONS]");
 });
 
 test("engine supports generated actions without request bodies", async () => {

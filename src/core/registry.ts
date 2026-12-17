@@ -461,6 +461,22 @@ export const CUSTOM_HANDLERS = new Map<string, CustomCommandHandler>([
   ],
 ]);
 
+export type ExtensionCommandHandler = (
+  io: Invocation,
+  args: string[],
+  helpRequested: boolean,
+) => Promise<never>;
+
+export const EXTENSION_HANDLERS = new Map<string, ExtensionCommandHandler>([
+  [
+    "update",
+    async (io, args, helpRequested) => {
+      const { runUpdate } = await import("../commands/update.ts");
+      return runUpdate(io, args, helpRequested);
+    },
+  ],
+]);
+
 const ENGINE_FEATURES = [
   "--version",
   "generate-full-command-json-input",

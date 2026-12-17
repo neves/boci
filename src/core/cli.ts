@@ -66,7 +66,11 @@ import {
   serviceTree,
 } from "./spec.ts";
 import { REFERENCE_VERSION } from "./version.ts";
-import { CUSTOM_HANDLERS, isImplemented } from "./registry.ts";
+import {
+  CUSTOM_HANDLERS,
+  EXTENSION_HANDLERS,
+  isImplemented,
+} from "./registry.ts";
 import {
   type OutputFileHandle,
   openClickFileForWrite,
@@ -342,9 +346,10 @@ async function main(io: Invocation): Promise<void> {
   }
 
   // boci-only Extension commands (ADR 0005): handled before OCI config/key checks.
-  if (rest[0] === "update") {
-    const { runUpdate } = await import("../commands/update.ts");
-    await runUpdate(io, rest.slice(1), root.opts.help === true);
+  const extensionHandler =
+    rest[0] === undefined ? undefined : EXTENSION_HANDLERS.get(rest[0]);
+  if (extensionHandler) {
+    await extensionHandler(io, rest.slice(1), root.opts.help === true);
   }
 
   // 3. Resolve the service. Only the core commands and the first service named anywhere

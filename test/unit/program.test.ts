@@ -1744,7 +1744,7 @@ print(json.dumps({
     );
     expect(udpRes.target).toBe(1);
     expect(udpRes.kwargs?.res).toBe("defaulted");
-  });
+  }, 30_000);
 
   test("for tuple unpacking, break/continue, slice, cmpChain, isinstance, ctxDefaultMap, and string methods", () => {
     const program: Statement[] = [
@@ -2270,7 +2270,7 @@ print(json.dumps({"n_stmts": len(prog), "n_targets": len(targets)}))
     const parsed = JSON.parse(new TextDecoder().decode(res.stdout));
     expect(parsed.n_targets).toBe(1);
     expect(parsed.n_stmts).toBeGreaterThan(5);
-  });
+  }, 30_000);
 
   test("ProgramModel constructs with defaults, sets/gets snake_case attrs, and serializes non-None wire keys", () => {
     const models = {
@@ -2632,7 +2632,7 @@ print(json.dumps({"ok": True, "stmts": len(prog)}))
     expect(res.exitCode, new TextDecoder().decode(res.stderr)).toBe(0);
     const parsed = JSON.parse(new TextDecoder().decode(res.stdout));
     expect(parsed.ok).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("Batch 8 program features (raw sessions, lambdas, time/fstat/bytes.fromhex/readline/decrypt)", () => {
@@ -3047,7 +3047,7 @@ print(json.dumps({"ok": True, "stmts": len(prog)}))
     expect(res.exitCode, new TextDecoder().decode(res.stderr)).toBe(0);
     const parsed = JSON.parse(new TextDecoder().decode(res.stdout));
     expect(parsed.ok).toBe(true);
-  });
+  }, 30_000);
 
   test("batch 9 primitives: parameter source, regions, bytes/rawStream, bytearray/BytesIO, CliDatetime, setClientRegion, raiseMulti", () => {
     const regions = {

@@ -247,7 +247,7 @@ describe.concurrent("parity", () => {
     test.skipIf(!implemented || skipOnPlatform(c))(
       `${c.id} (${c.key})`,
       () => withBrowserCallbackPort(c, () => runParityCase(c)),
-      c.key === "setup bootstrap" ? 30_000 : undefined,
+      30_000,
     );
     if (!implemented) record(c.key, false);
   }

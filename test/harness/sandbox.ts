@@ -210,6 +210,7 @@ export async function createSandbox(
     TMPDIR: `${home}/tmp`,
     TEMP: `${home}/tmp`,
     TMP: `${home}/tmp`,
+    BOCI_WIN_MODES_DIR: join(tmpdir(), "boci-win-modes"),
     BROWSER: `${home}/.oci/no-browser`,
     NODE_USE_ENV_PROXY: "1",
     LC_ALL: "C.UTF-8",

@@ -11,14 +11,19 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const WIN_MODES_DIR = join(tmpdir(), "boci-win-modes");
-let winModesDirCreated = false;
+let winModesDirCreated: string | undefined;
+
+function winModesDir(): string {
+  const dir =
+    process.env.BOCI_WIN_MODES_DIR ?? join(tmpdir(), "boci-win-modes");
+  if (winModesDirCreated !== dir) {
+    mkdirSync(dir, { recursive: true });
+    winModesDirCreated = dir;
+  }
+  return dir;
+}
 
 function winModeFilePath(targetPath: string): string {
-  if (!winModesDirCreated) {
-    mkdirSync(WIN_MODES_DIR, { recursive: true });
-    winModesDirCreated = true;
-  }
   let canonical: string;
   try {
     canonical = realpathSync(targetPath);
@@ -27,7 +32,7 @@ function winModeFilePath(targetPath: string): string {
   }
   const key = canonical.replaceAll("\\", "/").toLowerCase();
   const hash = createHash("sha256").update(key).digest("hex");
-  return join(WIN_MODES_DIR, `${hash}.mode`);
+  return join(winModesDir(), `${hash}.mode`);
 }
 
 function filesystemIdentity(path: string) {

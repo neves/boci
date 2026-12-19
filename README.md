@@ -2,7 +2,7 @@
 
 **A fast, drop-in replacement for Oracle’s [OCI CLI](https://github.com/oracle/oci-cli).**
 
-Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **41 ms** for `--version`, about **10× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
+Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **37 ms** for `--version`, about **42× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
 
 [Website](https://boci.pages.dev) · [Mirror](https://neves.github.io/boci/) · [Releases](https://github.com/neves/boci/releases) · [npm](https://www.npmjs.com/package/boci-cli) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -129,30 +129,28 @@ See [development](#development) for commands to inspect coverage by service.
 
 ## Benchmarks
 
-These measurements use the standalone binary. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.
+These measurements use the stripped Linux x64 glibc binary built with Bun 1.5.0 AOT and runtime trimming. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.
 
-|                           |                  boci |                  oci |              |
-| ------------------------- | --------------------: | -------------------: | ------------ |
-| Start-up (`--version`)    |             **41 ms** |               413 ms | 10.1× faster |
-| Peak memory (`--version`) |             **57 MB** |                66 MB | 14% less     |
-| Install size              | **108 MB** (one file) | 575 MB (Python venv) | 5.3× smaller |
+|                           |                  boci |                   oci |
+| ------------------------- | --------------------: | --------------------: |
+| Start-up (`--version`)    |             **37 ms** |              1,540 ms |
+| Peak memory (`--version`) |            **31 MiB** |                70 MiB |
+| Install size              | **59 MiB** (one file) | 340 MiB (Python venv) |
 
-The following timings are medians of 10 runs. Offline rows use a local fake endpoint to measure CLI overhead.
+| Command                                |      oci |   boci | Speedup |
+| -------------------------------------- | -------: | -----: | ------: |
+| `oci --version`                        | 1,540 ms |  37 ms |   41.6× |
+| `oci os --help`                        | 1,650 ms |  48 ms |   34.7× |
+| `oci compute instance launch --help`   | 2,633 ms |  64 ms |   41.5× |
+| Usage error (unknown flag)             | 1,646 ms |  47 ms |   35.0× |
+| `oci os ns get`                        | 1,836 ms |  56 ms |   32.6× |
+| `oci iam region list`                  | 1,743 ms |  67 ms |   26.0× |
+| `oci os bucket list --all` (20 pages)  | 2,280 ms | 202 ms |   11.3× |
+| `oci compute instance list` (5k items) | 5,302 ms | 637 ms |    8.3× |
+| … `--query` (5k items)                 | 4,695 ms | 349 ms |   13.5× |
+| … `--output table` (5k items)          | 4,926 ms | 332 ms |   14.8× |
 
-| Command                                |     oci | of which start-up | boci              |
-| -------------------------------------- | ------: | ----------------: | ----------------- |
-| `oci --version`                        |  413 ms |              100% | **41 ms** (10.1×) |
-| `oci os --help`                        |  451 ms |               91% | **47 ms** (9.5×)  |
-| `oci compute instance launch --help`   |  716 ms |               58% | **59 ms** (12.2×) |
-| usage error (unknown flag)             |  455 ms |               91% | **48 ms** (9.6×)  |
-| `oci os ns get`                        |  492 ms |               84% | **53 ms** (9.3×)  |
-| `oci iam region list`                  |  474 ms |               87% | **56 ms** (8.4×)  |
-| `oci os bucket list --all` (20 pages)  |  594 ms |               69% | **113 ms** (5.3×) |
-| `oci compute instance list` (5k items) | 1482 ms |               28% | **307 ms** (4.8×) |
-| … `--query` (5k items)                 | 1283 ms |               32% | **177 ms** (7.2×) |
-| … `--output table` (5k items)          | 1320 ms |               31% | **189 ms** (7.0×) |
-
-Start-up share = oci's import floor (412 ms) divided by the command's total. Measured on an Intel Core i3-7100 (4 threads), Linux, oci-cli 3.96.3 on Python 3.12, Bun 1.4.5. Peak memory is taken through a tiny C launcher so the parent process doesn't inflate it. Reproduce with `bun run bench`, or `bun run bench:live` to add real API calls. Results are written to [`bench/results/latest.md`](bench/results/latest.md).
+Measured on an Intel Celeron N3350 (2 threads) running Linux against oci-cli 3.98.0 on Python 3.12. Timings are medians after the first of 10 runs. API scenarios use a local fake endpoint. Peak memory is measured with a C launcher. Earlier benchmarks used a different machine and different CLI versions. Reproduce with `bun run bench`. [Full results](bench/results/latest.md)
 
 ## How it works
 

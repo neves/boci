@@ -39,7 +39,10 @@ jobs:
           node-version: "24"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.5.0"
+      - name: Install llvm-strip
+        if: ${{ !inputs.release }}
+        run: sudo apt-get update && sudo apt-get install -y llvm
       - name: Build candidate binaries
         if: ${{ !inputs.release }}
         run: |
@@ -83,7 +86,7 @@ jobs:
           node-version: "24"
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.5.0"
       - uses: actions/download-artifact@v7
         with:
           name: npm-packages

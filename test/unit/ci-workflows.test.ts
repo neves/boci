@@ -148,14 +148,14 @@ describe("GitHub Actions workflows", () => {
     const setupBun = steps.find((s) =>
       s.uses?.startsWith("oven-sh/setup-bun@"),
     );
-    expect(setupBun?.with?.["bun-version"]).toBe("latest");
+    expect(setupBun?.with?.["bun-version"]).toBe("1.5.0");
     expect(
       steps.some((s) => s.run?.includes("bun install --frozen-lockfile")),
     ).toBe(true);
     expect(steps.some((s) => s.run?.includes("bun run verify"))).toBe(true);
   });
 
-  test("CI lint gate: one Linux job lints with Bun canary and zero warnings allowed", () => {
+  test("CI lint gate: one Linux job lints with Bun 1.5.0 and zero warnings allowed", () => {
     const ci = parseWorkflow("ci.yml");
     // Same triggers as verify: push to main and pull requests, no job-level
     // condition that could skip lint for either event.
@@ -173,13 +173,10 @@ describe("GitHub Actions workflows", () => {
     expect(steps.some((s) => s.uses?.startsWith("actions/checkout@"))).toBe(
       true,
     );
-    // The project lint toolchain is the Bun canary pinned in mise.toml;
-    // installing it directly avoids loading the other mise tools or the
-    // release credentials in the mise env.
     const setupBun = steps.find((s) =>
       s.uses?.startsWith("oven-sh/setup-bun@"),
     );
-    expect(setupBun?.with?.["bun-version"]).toBe("canary");
+    expect(setupBun?.with?.["bun-version"]).toBe("1.5.0");
     expect(JSON.stringify(steps)).not.toContain("mise");
     expect(JSON.stringify(steps)).not.toContain("secrets.");
     expect(

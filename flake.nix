@@ -40,6 +40,7 @@
             inherit (src) sha256;
           };
           dontUnpack = true;
+          dontStrip = true;
           installPhase = ''
             install -Dm755 $src $out/bin/boci
           '';

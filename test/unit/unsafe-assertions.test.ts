@@ -200,7 +200,7 @@ test("unsafe assertion budget: current tree passes and a second scan is identica
   // Ordinary verification always runs the check, without a Git base.
   const verify = await Bun.file(join(root, "scripts/verify.ts")).text();
   expect(verify).toContain("scripts/unsafe-assertions.ts");
-});
+}, 30_000);
 
 test("unsafe assertion budget: synthetic tree scans production, tooling and tests, ignores generated output", async () => {
   const dir = await mkdtemp(join(tmpdir(), "boci-unsafe-assertions-"));

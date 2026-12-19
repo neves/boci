@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.0.3] - 2026-12-12
+## [0.0.3] - 2026-12-19
 
 ### Added
 
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Upgraded the build toolchain to Bun 1.5.0. Native builds compile ahead of time and trim unused runtime features. The Linux x64 glibc release binary is also stripped and is about 59 MiB.
 - Updated the reference CLI from 3.96.3 to 3.98.0, covering all 9,397 commands across 175 OCI services. `boci --version` now prints `3.98.0`.
 
 ### Removed

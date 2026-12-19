@@ -98,10 +98,17 @@ if (
 }
 
 const bociVersion = resolveBociVersion(process.env.BOCI_VERSION, pkg.version);
+const platform = process.platform === "win32" ? "windows" : process.platform;
+const nativeTarget = `bun-${platform}-${process.arch}`;
+const aot = !values.target || values.target === nativeTarget;
+const outfile = join(ROOT, values.outfile);
 const result = await Bun.build({
   entrypoints: [join(BUILD, "entry.ts")],
   compile: {
-    outfile: join(ROOT, values.outfile),
+    outfile,
+    ...(aot
+      ? { aot: true, trim: true, autoloadDotenv: true, autoloadBunfig: true }
+      : {}),
     ...(values.target ? { target: values.target as never } : {}),
   },
   define: {
@@ -113,7 +120,10 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
 }
+if (aot && process.platform === "linux") {
+  await Bun.$`llvm-strip --strip-all ${outfile}`;
+}
 const mb = (n: number) => `${(n / 2 ** 20).toFixed(1)} MB`;
 console.log(
-  `spec: ${i} files, ${mb(raw)} → ${mb(packed)} zstd · ${values.outfile}: ${mb(Bun.file(join(ROOT, values.outfile)).size)}`,
+  `spec: ${i} files, ${mb(raw)} → ${mb(packed)} zstd · ${values.outfile}: ${mb(Bun.file(outfile).size)}`,
 );

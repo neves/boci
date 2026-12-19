@@ -24,9 +24,6 @@ Choose one installation method. For a standalone binary, use [mise with GitHub R
 
 Starting with **boci-cli 0.0.3**, install with **Node.js 18+ and npm**. The [npm package](https://www.npmjs.com/package/boci-cli) selects the compiled binary for your platform. With install scripts enabled, `boci` runs that binary directly, without starting Node.js or requiring a separate Bun installation.
 
-> [!NOTE]
-> The older npm release `0.0.1` requires Bun. Until `0.0.3` is published, use the [standalone binary](https://github.com/neves/boci/releases/latest) to run without Bun.
-
 ```sh
 npm install -g boci-cli
 boci --version
@@ -169,7 +166,7 @@ Decisions are recorded in [`docs/adr/`](docs/adr/), and the vocabulary is in [`G
 
 ### Build from source
 
-Install [Bun](https://bun.sh) 1.4.5 or newer, then build the executable at `dist/boci`.
+Install [Bun](https://bun.sh) 1.5.0 or newer, then build the executable at `dist/boci`. On Linux, install LLVM so `llvm-strip` is available on your PATH. Native builds use Bun’s ahead-of-time compiler and trim unused runtime features. Linux native builds also strip native symbols. Cross-target builds use Bun’s standard executable bundler.
 
 ```sh
 git clone https://github.com/neves/boci
@@ -189,7 +186,7 @@ bun run build
 | `bun run verify`        | Checks scoped to your diff; `--full` selects every case     |
 | `bun run verify --full` | All unit tests + every parity case selected (sample spawns) |
 | `bun run test:dist`     | Every runnable parity case spawned against `dist/boci`      |
-| `mise exec -- bun lint` | Lint with Bun canary (`mise.toml`); separate from `verify`  |
+| `mise exec -- bun lint` | Lint with Bun 1.5.0 (`mise.toml`); separate from `verify`   |
 | `bun run fuzz`          | Differential fuzzing against the reference `oci` CLI        |
 | `bun run parity:live`   | Record or confirm parity against the profile in `.env.test` |
 | `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |
@@ -239,8 +236,8 @@ Bun compiles TypeScript into one self-contained executable that starts in millis
 
 ### What accounts for the binary size?
 
-Most of it is the Bun runtime, which every compiled Bun app embeds. The command data for all 9,397 commands adds only 3.3 MB compressed. It's still one file, under a fifth of the size of the Python install, with nothing else to set up.
+The Linux x64 glibc executable is about 59 MiB. Bun compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all 9,397 commands in about 3.3 MiB. The release workflow builds the other targets with Bun’s cross-platform bundler, so their sizes vary.
 
 ### Which OCI CLI version does boci match?
 
-boci 0.0.3 matches OCI CLI 3.98.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.98.0`. See the [0.0.3 changelog](CHANGELOG.md#003---2026-12-12) for new commands and removed flags.
+boci 0.0.3 matches OCI CLI 3.98.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.98.0`. See the [0.0.3 changelog](CHANGELOG.md#003---2026-12-19) for new commands and removed flags.

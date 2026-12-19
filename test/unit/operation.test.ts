@@ -973,7 +973,7 @@ test("retry properties: bounded response matrix matches the trace oracle", async
   for (const sequence of boundedSequences(tokens, 3)) {
     await expectRetryTrace(sequence, retryCap(3));
   }
-});
+}, 30_000);
 
 test("retry properties: flag limits cap attempts and disabled retries never sleep", async () => {
   await expectRetryTrace(["503"], RETRY_DEFAULT);

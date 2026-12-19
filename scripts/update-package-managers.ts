@@ -100,6 +100,7 @@ export function renderAurSrcinfo(version: string, sums: Checksums): string {
     "\tlicense = MIT",
     "\tprovides = boci",
     "\tconflicts = boci",
+    "\toptions = !strip",
     `\tsource_x86_64 = boci-linux-x64-${version}::${REPO_URL}/releases/download/v${version}/boci-linux-x64`,
     `\tsha256sums_x86_64 = ${x64}`,
     `\tsource_aarch64 = boci-linux-arm64-${version}::${REPO_URL}/releases/download/v${version}/boci-linux-arm64`,

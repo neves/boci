@@ -1,7 +1,7 @@
 // Suppression policy: a ratchet against new compiler and linter bypass
 // directives in production, tooling and test source. The banned spellings
 // are the ones the configured tools actually honor (verified against the
-// pinned Bun canary): the TypeScript directives at-ts-ignore and
+// pinned Bun 1.5.0): the TypeScript directives at-ts-ignore and
 // at-ts-nocheck (written with a leading @ in source), and the disable
 // family (plain, -next-line and -line, eslint- or oxlint-prefixed) that
 // `bun lint` recognizes; biome/deno spellings are inert here and are

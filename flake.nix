@@ -7,23 +7,23 @@
 
   outputs = { self, nixpkgs }:
     let
-      version = "0.0.2";
+      version = "0.0.3";
       sources = {
         x86_64-linux = {
           asset = "boci-linux-x64";
-          sha256 = "dd42fad0dc04b8a5bf7896a2dddc2b8820d89f82be469dfd5df8f606e9b8f846";
+          sha256 = "e5bd3349eadd32fc86602033afcc56b907e1d3b140ed2c879904663c93714696";
         };
         aarch64-linux = {
           asset = "boci-linux-arm64";
-          sha256 = "c806607753e016eb25c1f64d8f7ce938d4f9e97e74d9fcc2d4e7b912bdfb492e";
+          sha256 = "635c8228183d3371d886ee11d8e4026c33b832d64cb59b5458abfee0357689fe";
         };
         x86_64-darwin = {
           asset = "boci-darwin-x64";
-          sha256 = "11a85865ed4de0313f17b847b08319011c485d63e537829436098c620f0973ba";
+          sha256 = "adac367acbaaf26a9fb0f62be03950a87f8b13a89e5f634eb8ce4813e55da058";
         };
         aarch64-darwin = {
           asset = "boci-darwin-arm64";
-          sha256 = "aee2883c2052985f74fa8d4df32663b6833087c68cd51bb0d7c383f7c2e2b79a";
+          sha256 = "89e4ff47be7998d3a43b78898cc33ca3765f0baeb4c0c123183e14ad63a0e235";
         };
       };
       forAllSystems = f:

@@ -36,8 +36,12 @@ jobs:
       - name: Locate LLVM on macOS
         if: runner.os == 'macOS'
         run: |
-          brew list --versions llvm || brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          llvm_bin="$(brew --prefix llvm@20)/bin"
+          if [ ! -x "$llvm_bin/llvm-strip" ]; then
+            brew list --versions llvm || brew install llvm
+            llvm_bin="$(brew --prefix llvm)/bin"
+          fi
+          echo "$llvm_bin" >> "$GITHUB_PATH"
 
       - name: Locate LLVM on Windows
         if: runner.os == 'Windows'

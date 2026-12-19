@@ -225,10 +225,15 @@ describe("release workflow package manager automation", () => {
     };
 
     const jobs = workflow.jobs ?? {};
-    const pkgJobs = Object.entries(jobs).filter(
-      ([name]) => name !== "build-and-release" && name !== "publish-npm",
+    const pkgJobs = Object.entries(jobs).filter(([name]) =>
+      name.startsWith("update-"),
     );
-    expect(pkgJobs.length).toBeGreaterThanOrEqual(4);
+    expect(pkgJobs.map(([name]) => name).sort()).toEqual([
+      "update-aur",
+      "update-homebrew",
+      "update-repo-manifests",
+      "update-scoop",
+    ]);
 
     for (const [, job] of pkgJobs) {
       const needs = Array.isArray(job.needs) ? job.needs : [job.needs];

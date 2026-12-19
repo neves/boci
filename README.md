@@ -24,6 +24,8 @@ Choose one installation method. For a standalone binary, use [mise with GitHub R
 
 Starting with **boci-cli 0.0.3**, install with **Node.js 18+ and npm**. The [npm package](https://www.npmjs.com/package/boci-cli) selects the compiled binary for your platform. With install scripts enabled, `boci` runs that binary directly, without starting Node.js or requiring a separate Bun installation.
 
+If the npm registry still lists `0.0.1`, use the [standalone binary](https://github.com/neves/boci/releases/latest) for v0.0.3.
+
 ```sh
 npm install -g boci-cli
 boci --version

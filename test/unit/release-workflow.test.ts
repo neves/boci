@@ -9,6 +9,7 @@ interface WorkflowStep {
 }
 
 interface WorkflowJob {
+  if?: string;
   with?: { release?: boolean };
   uses?: string;
   strategy?: {
@@ -109,6 +110,7 @@ describe("release workflow build provenance", () => {
     ).toBe(true);
     const install = jobs!.install!;
     expect(install.needs).toBe("pack");
+    expect(install.if).toContain("needs.pack.result == 'success'");
     expect(install.strategy?.matrix.os).toEqual([
       "ubuntu-latest",
       "macos-26-intel",

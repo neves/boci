@@ -11,7 +11,9 @@ interface WorkflowStep {
 interface WorkflowJob {
   with?: { release?: boolean };
   uses?: string;
-  strategy?: { matrix: { os: string[] } };
+  strategy?: {
+    matrix: { os?: string[]; include?: { runner: string; target: string }[] };
+  };
   needs?: string;
   permissions?: Record<string, string>;
   steps?: WorkflowStep[];
@@ -132,8 +134,14 @@ describe("release workflow build provenance", () => {
     const workflow = await loadReleaseWorkflow();
     const steps = workflow.jobs?.["build-and-release"]?.steps ?? [];
 
-    const buildIndex = steps.findIndex((s) =>
-      s.run?.includes("bash scripts/build-release.sh"),
+    expect(workflow.jobs?.["build-and-release"]?.needs).toBe("build-binaries");
+    expect(workflow.jobs?.["build-binaries"]?.uses).toBe(
+      "./.github/workflows/build-binaries.yml",
+    );
+    const downloadIndex = steps.findIndex(
+      (s) =>
+        s.uses?.startsWith("actions/download-artifact@") &&
+        s.with?.pattern === "binary-bun-*",
     );
     const attestIndex = steps.findIndex((s) =>
       s.uses?.startsWith("actions/attest-build-provenance@"),
@@ -142,21 +150,33 @@ describe("release workflow build provenance", () => {
       s.uses?.startsWith("softprops/action-gh-release@"),
     );
 
-    expect(buildIndex).toBeGreaterThanOrEqual(0);
-    expect(attestIndex).toBeGreaterThan(buildIndex);
+    expect(downloadIndex).toBeGreaterThanOrEqual(0);
+    expect(attestIndex).toBeGreaterThan(downloadIndex);
     expect(releaseIndex).toBeGreaterThan(attestIndex);
 
     const attestStep = steps[attestIndex];
     const subjectPath = attestStep?.with?.["subject-path"];
     expect(subjectPath).toBeTruthy();
 
-    const buildScript = await Bun.file(
-      resolve(import.meta.dir, "../../scripts/build-release.sh"),
-    ).text();
-    const builtBinaries = [
-      ...buildScript.matchAll(/--outfile\s+(dist\/\S+)/g),
-    ].map((m) => m[1]!);
-    expect(builtBinaries.length).toBeGreaterThan(0);
+    const buildWorkflow = Bun.YAML.parse(
+      await Bun.file(
+        resolve(import.meta.dir, "../../.github/workflows/build-binaries.yml"),
+      ).text(),
+    ) as WorkflowFile;
+    const matrix = buildWorkflow.jobs?.build?.strategy?.matrix.include;
+    expect(matrix?.map(({ target }) => target)).toEqual([
+      "bun-linux-x64",
+      "bun-linux-arm64",
+      "bun-linux-x64-musl",
+      "bun-linux-arm64-musl",
+      "bun-darwin-x64",
+      "bun-darwin-arm64",
+      "bun-windows-x64",
+    ]);
+    const builtBinaries = (matrix ?? []).map(
+      ({ target }) =>
+        `dist/boci-${target.slice(4)}${target.startsWith("bun-windows-") ? ".exe" : ""}`,
+    );
 
     const patterns = subjectPath!
       .split(/[\n,]+/)

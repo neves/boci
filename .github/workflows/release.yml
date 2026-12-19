@@ -9,7 +9,11 @@ permissions:
   contents: write
 
 jobs:
+  build-binaries:
+    uses: ./.github/workflows/build-binaries.yml
+
   build-and-release:
+    needs: build-binaries
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,13 +31,11 @@ jobs:
       - name: Check release version
         run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
 
-      - name: Install llvm-strip
-        run: sudo apt-get update && sudo apt-get install -y llvm
-
-      - name: Build binaries
-        env:
-          BOCI_VERSION: ${{ github.ref_name }}
-        run: bash scripts/build-release.sh
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: binary-bun-*
+          path: dist
+          merge-multiple: true
 
       - name: Generate SHA256SUMS
         run: |

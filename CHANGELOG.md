@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-19
+
+### Changed
+
+- Build all seven release binaries natively with Bun AOT and runtime trimming, strip native symbols, and smoke-test each binary before publishing.
+
 ## [0.0.3] - 2026-12-19
 
 ### Added

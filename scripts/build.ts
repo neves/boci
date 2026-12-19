@@ -14,8 +14,25 @@ const { values } = parseArgs({
   options: {
     outfile: { type: "string", default: "dist/boci" },
     target: { type: "string" },
+    "require-aot": { type: "boolean" },
   },
 });
+
+const platform = process.platform === "win32" ? "windows" : process.platform;
+const report = platform === "linux" ? process.report.getReport() : {};
+const glibc =
+  "header" in report &&
+  typeof report.header === "object" &&
+  report.header !== null &&
+  "glibcVersionRuntime" in report.header;
+const musl = platform === "linux" && !glibc;
+const nativeTarget = `bun-${platform}-${process.arch}${musl ? "-musl" : ""}`;
+const aot = !values.target || values.target === nativeTarget;
+if (values["require-aot"] && !aot) {
+  throw new Error(
+    `AOT requires a native build of ${values.target}; this Bun targets ${nativeTarget}`,
+  );
+}
 
 await mkdir(join(BUILD, "spec"), { recursive: true });
 const buildScriptMtime = (await stat(import.meta.path)).mtimeMs;
@@ -98,9 +115,6 @@ if (
 }
 
 const bociVersion = resolveBociVersion(process.env.BOCI_VERSION, pkg.version);
-const platform = process.platform === "win32" ? "windows" : process.platform;
-const nativeTarget = `bun-${platform}-${process.arch}`;
-const aot = !values.target || values.target === nativeTarget;
 const outfile = join(ROOT, values.outfile);
 const result = await Bun.build({
   entrypoints: [join(BUILD, "entry.ts")],

@@ -1,0 +1,71 @@
+name: Benchmark baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-baseline
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, boci-benchmark]
+    timeout-minutes: 30
+    env:
+      BOCI_LIVE: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Prepare the benchmark toolchain
+        env:
+          UV_TOOL_DIR: ${{ runner.temp }}/boci-benchmark/tools
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/boci-benchmark/bin
+        run: |
+          command -v cc llvm-strip uv
+          uv tool install --python 3.12 oci-cli==3.98.0
+          echo "$UV_TOOL_BIN_DIR" >> "$GITHUB_PATH"
+          echo "UV_TOOL_DIR=$UV_TOOL_DIR" >> "$GITHUB_ENV"
+          bun install --frozen-lockfile
+
+      - name: Run the offline benchmark
+        run: bun run bench --runs 10
+
+      - name: Record the benchmark environment
+        run: |
+          python="$UV_TOOL_DIR/oci-cli/bin/python"
+          {
+            printf 'Commit: %s\n' "$GITHUB_SHA"
+            uname -smr
+            grep '^PRETTY_NAME=' /etc/os-release
+            LC_ALL=C lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Thread\(s\) per core|Core\(s\) per socket|Socket\(s\)):'
+            grep '^MemTotal:' /proc/meminfo
+            bun --version
+            "$python" --version
+            uv pip freeze --python "$python"
+          } > bench/results/environment.txt
+          {
+            cat bench/results/latest.md
+            printf '\n### Benchmark environment\n\n```text\n'
+            cat bench/results/environment.txt
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: benchmark-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            bench/results/latest.md
+            bench/results/latest.json
+            bench/results/environment.txt
+          if-no-files-found: error
+          retention-days: 90

@@ -59,3 +59,9 @@ During `preinstall` with npm or a trusted Linux or macOS Bun install (`bun insta
 For a first release, make sure the workflow can publish `boci-cli` and create packages in the `@neves` scope. If a package does not yet have a [trusted publisher](https://docs.npmjs.com/trusted-publishers/), the publish step can use the repository's `NPM_TOKEN` secret. Once each package trusts `neves/boci` and `release.yml` for direct publishing, remove the temporary secret.
 
 The release workflow builds and smoke-tests all seven binaries on native runners before packaging. To build a single target locally, run `bash scripts/build-release.sh bun-linux-x64` with the target matching your host and its C library. Install LLVM so `llvm-strip` is available on your PATH. With all seven binaries in `dist/`, run `bun run package:npm` and inspect `npm pack --dry-run ./dist/npm/boci-cli`. The published launcher should contain no TypeScript, specs, or bundled executables.
+
+## Benchmark baseline
+
+Run [Benchmark baseline](.github/workflows/benchmark.yml) manually from `main`. Assign the `boci-benchmark` label to a single dedicated Linux x64 Actions runner with `uv`, a C compiler, and `llvm-strip` available. Use an isolated host without personal credentials or access to private infrastructure. Keep the machine, OS, CPU power settings, and toolchain consistent across measurements, and avoid other workloads during a run.
+
+Each run measures the AOT executable against OCI CLI 3.98.0 using local endpoints. GitHub Actions displays the Markdown report in the job summary and retains the Markdown, JSON, and hardware and software metadata as a downloadable artifact for 90 days, subject to repository settings. To preserve a reference indefinitely, commit a selected report to `bench/results/`.

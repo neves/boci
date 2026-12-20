@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-unset GITHUB_EVENT_NAME REVIEW_ID REVIEW_PR REVIEW_BRANCH REVIEW_SHA
+unset GITHUB_EVENT_NAME REVIEW_ID REVIEW_PR REVIEW_BRANCH REVIEW_SHA RETRY_ONLY RETRY
 publish="$PWD/scripts/publish-oci-update.sh"
 planner="$PWD/scripts/oci-update.ts"
 dir=$(mktemp -d)
@@ -119,13 +119,16 @@ case "$*" in
     echo "[{\"number\":3,\"state\":\"$phase\",\"base\":{\"ref\":\"${BRANCH%-code}\"},\"head\":{\"repo\":{\"full_name\":\"owner/boci\"},\"sha\":\"$code_sha\"}}]" ;;
   *"/pulls?state=all&head=owner%3Aautomation%2Foci-cli-4.0.0&"*)
     echo "[{\"number\":2,\"state\":\"open\",\"body\":\"<!-- boci-oci-stack:$base_sha:$code_sha -->\",\"base\":{\"ref\":\"main\"},\"head\":{\"repo\":{\"full_name\":\"owner/boci\"},\"sha\":\"$base_sha\"}}]" ;;
-  *"/issues/3/comments?"*) echo '[[]]' ;;
+  *"/pulls?state=open"*)
+    printf '[[{"number":3,"base":{"ref":"%s"},"head":{"ref":"%s","sha":"%s","repo":{"full_name":"owner/boci"}}}]]' "${BRANCH%-code}" "$BRANCH" "$code_sha" ;;
+  *"/issues/3/comments?"*) cat "$HOME/notices" ;;
   *"/pulls/3/reviews?"*) cat "$HOME/reviews" ;;
   *"/pulls/3/comments?"*) cat "$HOME/findings" ;;
   *) echo "Unexpected planner call: $*" >&2; exit 1 ;;
 esac
 STUB
 echo '[[]]' > "$dir/reviews"
+echo '[[]]' > "$dir/notices"
 export base_sha code_sha GITHUB_OUTPUT="$dir/plan"
 for phase in resume open closed; do
   : > "$GITHUB_OUTPUT"
@@ -178,3 +181,16 @@ grep -qx 'mode=repair' "$GITHUB_OUTPUT"
 sed -i 's/CHANGES_REQUESTED/APPROVED/' "$dir/reviews"
 plan
 grep -qx 'mode=approved' "$GITHUB_OUTPUT"
+
+unset GITHUB_EVENT_NAME REVIEW_ID REVIEW_PR REVIEW_BRANCH REVIEW_SHA
+export RETRY_ONLY=true
+echo '[[{"user":{"login":"coderabbitai[bot]"},"updated_at":"2020-01-01T00:00:00Z","body":"Review limit reached. Next included review available in 38 minutes."}]]' > "$dir/notices"
+plan
+[[ ! -s $GITHUB_OUTPUT ]]
+echo '[[]]' > "$dir/reviews"
+plan
+grep -qx 'mode=request' "$GITHUB_OUTPUT"
+grep -qx 'retry=1577839080000' "$GITHUB_OUTPUT"
+sed -i 's/2020-01-01/2120-01-01/' "$dir/notices"
+plan
+[[ ! -s $GITHUB_OUTPUT ]]

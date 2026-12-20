@@ -37,7 +37,7 @@ type Pull = {
   state: string;
   body: string | null;
   base: { ref: string };
-  head: { sha: string; repo: { full_name: string } };
+  head: { ref: string; sha: string; repo: { full_name: string } | null };
 };
 type Review = {
   id: number;
@@ -55,13 +55,84 @@ type Finding = {
   user: { login: string };
 };
 
-const release = reviewEvent
-  ? undefined
-  : await api<Release>("repos/oracle/oci-cli/releases/latest");
+type ReviewNotice = {
+  author_association: string;
+  user: { login: string };
+  body: string;
+  updated_at: string;
+};
+
+async function quotaRetry() {
+  const pulls = await pages<Pull>(
+    `repos/${repository}/pulls?state=open&per_page=100`,
+  );
+  for (const pull of pulls) {
+    if (
+      pull.head.repo?.full_name !== repository ||
+      !/^automation\/oci-cli-\d+\.\d+\.\d+$/.test(pull.base.ref) ||
+      pull.head.ref !== `${pull.base.ref}-code`
+    )
+      continue;
+    const notices = await pages<ReviewNotice>(
+      `repos/${repository}/issues/${pull.number}/comments?per_page=100`,
+    );
+    const notice = notices
+      .filter(
+        (n) =>
+          n.user.login === reviewer && /review limit reached/i.test(n.body),
+      )
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+    if (!notice) continue;
+    const wait =
+      /next included review available in (\d+) (minute|hour|day)/i.exec(
+        notice.body,
+      );
+    const units = new Map([
+      ["day", 86400],
+      ["hour", 3600],
+      ["minute", 60],
+    ]);
+    const seconds = wait
+      ? Number(wait[1]) * (units.get(wait[2]?.toLowerCase() ?? "") ?? 3600)
+      : 3600;
+    const reset = Date.parse(notice.updated_at) + seconds * 1000;
+    if (
+      !Number.isFinite(reset) ||
+      Date.now() < reset ||
+      notices.some(
+        (n) =>
+          ["OWNER", "MEMBER", "COLLABORATOR"].includes(n.author_association) &&
+          n.body.includes(`<!-- boci-oci-review:${pull.head.sha}:${reset} -->`),
+      )
+    )
+      continue;
+    const reviews = await pages<Review>(
+      `repos/${repository}/pulls/${pull.number}/reviews?per_page=100`,
+    );
+    if (
+      reviews.some(
+        (r) =>
+          r.user.login === reviewer &&
+          r.commit_id === pull.head.sha &&
+          ["COMMENTED", "CHANGES_REQUESTED", "APPROVED"].includes(r.state),
+      )
+    )
+      continue;
+    return { branch: pull.head.ref, sha: pull.head.sha, reset };
+  }
+}
+
+const retryOnly = process.env.RETRY_ONLY === "true";
+const retry = retryOnly ? await quotaRetry() : undefined;
+if (retryOnly && !retry) process.exit(0);
+const release =
+  reviewEvent || retry
+    ? undefined
+    : await api<Release>("repos/oracle/oci-cli/releases/latest");
 const version = release
   ? release.tag_name.replace(/^v/, "")
   : /^automation\/oci-cli-(\d+\.\d+\.\d+)-code$/.exec(
-      process.env.REVIEW_BRANCH ?? "",
+      retry?.branch ?? process.env.REVIEW_BRANCH ?? "",
     )?.[1];
 if (
   !version ||
@@ -129,7 +200,7 @@ async function latestPull(head: string) {
   const [pull] = await api<Pull[]>(
     `repos/${repository}/pulls?state=all&head=${encodeURIComponent(`${owner}:${head}`)}&sort=created&direction=desc&per_page=1`,
   );
-  if (pull && pull.head.repo.full_name !== repository)
+  if (pull && pull.head.repo?.full_name !== repository)
     throw new Error("The update branch must belong to this repository.");
   return pull;
 }
@@ -156,6 +227,7 @@ if (
   console.log("Ignoring a review for an outdated upgrade head.");
   process.exit(0);
 }
+if (retry && pr?.head.sha !== retry.sha) process.exit(0);
 const pending = data?.body?.match(
   /^<!-- boci-oci-stack:([a-f0-9]{40}):([a-f0-9]{40}) -->$/m,
 );
@@ -193,6 +265,7 @@ if (pr) {
     console.log("Ignoring a superseded or unrelated review.");
     process.exit(0);
   }
+  if (retry && latest) process.exit(0);
   if (!latest) {
     mode = "request";
   } else if (latest.state === "APPROVED") {
@@ -259,7 +332,7 @@ if (payload.length > 90_000)
   throw new Error("Review exceeds the automatic repair limit.");
 await appendFile(
   output,
-  `mode=${mode}\nversion=${version}\nbranch=${branch}\ndata_pr=${target.dataPr}\nissue=${target.issue}\npr=${target.pr}\nreview=${reviewId}\nbase=${target.base}\npayload=${payload}\n`,
+  `mode=${mode}\nversion=${version}\nbranch=${branch}\ndata_pr=${target.dataPr}\nissue=${target.issue}\npr=${target.pr}\nreview=${reviewId}\nretry=${retry?.reset ?? ""}\nbase=${target.base}\npayload=${payload}\n`,
 );
 console.log(
   `OCI CLI ${version}: ${mode} (issue #${target.issue}${pr ? `, PR #${pr.number}` : ""}).`,

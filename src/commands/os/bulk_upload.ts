@@ -261,7 +261,6 @@ export async function runOsObjectBulkUpload(
           headers: putHeaders,
           body: fileBytes,
           enforceContentHeaders: false,
-          noRetry: true,
         });
         if (!putRes.response.ok) {
           throw new Error(

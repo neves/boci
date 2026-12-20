@@ -275,7 +275,6 @@ export async function runOsObjectSync(
             headers: putHeaders,
             body: fileBytes,
             enforceContentHeaders: false,
-            noRetry: true,
           });
           if (!putRes.response.ok) {
             throw new Error(

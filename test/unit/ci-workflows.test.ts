@@ -14,6 +14,9 @@ type WorkflowStep = {
 };
 
 type WorkflowJob = {
+  needs?: string | string[];
+  env?: Record<string, string>;
+  "timeout-minutes"?: number;
   "runs-on"?: string;
   if?: string;
   "continue-on-error"?: boolean | string;
@@ -57,6 +60,36 @@ function parseWorkflow(filename: string): Workflow {
 }
 
 describe("GitHub Actions workflows", () => {
+  test("OCI updates preserve generated data before editing and publishing", () => {
+    const { generate, edit, publish } =
+      parseWorkflow("oci-update.yml").jobs ?? {};
+    expect(generate?.needs).toBe("detect");
+    expect(edit?.needs).toEqual(["detect", "generate"]);
+    expect(publish?.needs).toEqual(["detect", "edit"]);
+    expect(generate?.["timeout-minutes"]).toBe(45);
+    expect(edit?.["timeout-minutes"]).toBe(45);
+
+    const artifact = (job: WorkflowJob | undefined, action: string) =>
+      job?.steps?.find((step) => step.uses?.startsWith(`actions/${action}@`));
+    expect(artifact(generate, "upload-artifact")?.with?.name).toBe(
+      "oci-prepared",
+    );
+    expect(artifact(edit, "download-artifact")?.with?.name).toBe(
+      "oci-prepared",
+    );
+    expect(artifact(edit, "download-artifact")?.if).toContain("'prepare'");
+    expect(edit?.if).toContain("needs.generate.result == 'success'");
+    expect(artifact(edit, "upload-artifact")?.with?.name).toBe(
+      "oci-update-patch",
+    );
+    expect(artifact(publish, "download-artifact")?.with?.name).toBe(
+      "oci-update-patch",
+    );
+    expect(generate?.env?.GH_TOKEN).toBeUndefined();
+    expect(edit?.env?.GH_TOKEN).toBeUndefined();
+    expect(publish?.env?.GH_TOKEN).toContain("secrets.OCI_UPDATE_TOKEN");
+  });
+
   test("ci.yml triggers on push to main and pull_request", () => {
     const ci = parseWorkflow("ci.yml");
     expect(ci.on?.push?.branches).toContain("main");

@@ -54,11 +54,81 @@ jobs:
             echo 'Add OCI_UPDATE_TOKEN to enable PR updates.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  edit:
+  generate:
     needs: detect
-    if: needs.detect.outputs.configured == 'true' && contains(fromJSON('["prepare","repair"]'), needs.detect.outputs.mode)
+    if: needs.detect.outputs.configured == 'true' && needs.detect.outputs.mode == 'prepare'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
+    env:
+      BOCI_LIVE: "0"
+      OCI_VERSION: ${{ needs.detect.outputs.version }}
+      UV_CACHE_DIR: /tmp/boci-oci-update-uv
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.detect.outputs.base }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - name: Install reference tools
+        run: |
+          uv tool install --python 3.12 "oci-cli==$OCI_VERSION"
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+          bun install --frozen-lockfile
+      - name: Update CLI and SDK pins
+        run: |
+          previous=$(bun -p 'require("./spec/index.json").referenceVersion')
+          sdk=$("$(uv tool dir)/oci-cli/bin/python" -c 'from importlib.metadata import version; print(version("oci"))')
+          sed -i "s/REFERENCE_VERSION = \"[0-9.]*\"/REFERENCE_VERSION = \"$OCI_VERSION\"/; s/REFERENCE_SDK_VERSION = \"[0-9.]*\"/REFERENCE_SDK_VERSION = \"$sdk\"/" src/core/version.ts
+          sed -i "s/oci-cli==$previous/oci-cli==$OCI_VERSION/g" tools/extract/*.py AGENTS.md CONTRIBUTING.md DIVERGENCES.md PLAN.md README.md bench/bench.ts scripts/live-parity.ts test/unit/agent-skills.test.ts .agents/skills/fuzzing/SKILL.md
+          sed -i "s/^oci = \"$previous\"/oci = \"$OCI_VERSION\"/" mise.toml
+          sed -i "s/\(referenceVersion).toBe(\"\)$previous/\1$OCI_VERSION/" test/unit/spec-index.test.ts
+          sed -i "s/^The current source targets \*\*OCI CLI $previous/The current source targets **OCI CLI $OCI_VERSION/" README.md
+          sed -i "s/\`boci --version\` prints \`$previous\`/\`boci --version\` prints \`$OCI_VERSION\`/" PLAN.md
+      - uses: actions/cache/restore@v6
+        id: generated
+        with:
+          path: ${{ runner.temp }}/oci-generated.patch
+          key: oci-generated-v1-${{ needs.detect.outputs.base }}-${{ needs.detect.outputs.version }}
+      - name: Reuse generated parity data
+        if: steps.generated.outputs.cache-hit == 'true'
+        run: git apply "$RUNNER_TEMP/oci-generated.patch"
+      - name: Extract the new Reference CLI
+        if: steps.generated.outputs.cache-hit != 'true'
+        run: |
+          bun run extract
+          bun run parity:cases --all --method GET,POST,PUT,PATCH,HEAD,DELETE
+          bun run golden
+          git add -A -- spec test/parity/cases test/parity/golden
+          git diff --cached --binary > "$RUNNER_TEMP/oci-generated.patch"
+          git reset --quiet -- spec test/parity/cases test/parity/golden
+      - uses: actions/cache/save@v6
+        if: steps.generated.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/oci-generated.patch
+          key: ${{ steps.generated.outputs.cache-primary-key }}
+      - name: Export the prepared upgrade
+        run: |
+          git add -A
+          git diff --cached --binary HEAD > "$RUNNER_TEMP/oci-prepared.patch"
+          test -s "$RUNNER_TEMP/oci-prepared.patch"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: oci-prepared
+          path: ${{ runner.temp }}/oci-prepared.patch
+          if-no-files-found: error
+          overwrite: true
+
+  edit:
+    needs: [detect, generate]
+    if: |
+      !cancelled() && needs.detect.outputs.configured == 'true' &&
+      (needs.detect.outputs.mode == 'repair' ||
+       (needs.detect.outputs.mode == 'prepare' && needs.generate.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       BOCI_LIVE: "0"
       OCI_VERSION: ${{ needs.detect.outputs.version }}
@@ -79,40 +149,14 @@ jobs:
           uv tool install --python 3.12 "oci-cli==$OCI_VERSION"
           echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
           bun install --frozen-lockfile
-      - name: Update CLI and SDK pins
-        if: needs.detect.outputs.mode == 'prepare'
-        run: |
-          previous=$(bun -p 'require("./spec/index.json").referenceVersion')
-          sdk=$("$(uv tool dir)/oci-cli/bin/python" -c 'from importlib.metadata import version; print(version("oci"))')
-          sed -i "s/REFERENCE_VERSION = \"[0-9.]*\"/REFERENCE_VERSION = \"$OCI_VERSION\"/; s/REFERENCE_SDK_VERSION = \"[0-9.]*\"/REFERENCE_SDK_VERSION = \"$sdk\"/" src/core/version.ts
-          sed -i "s/oci-cli==$previous/oci-cli==$OCI_VERSION/g" tools/extract/*.py AGENTS.md CONTRIBUTING.md DIVERGENCES.md PLAN.md README.md bench/bench.ts scripts/live-parity.ts test/unit/agent-skills.test.ts .agents/skills/fuzzing/SKILL.md
-          sed -i "s/^oci = \"$previous\"/oci = \"$OCI_VERSION\"/" mise.toml
-          sed -i "s/\(referenceVersion).toBe(\"\)$previous/\1$OCI_VERSION/" test/unit/spec-index.test.ts
-          sed -i "s/^The current source targets \*\*OCI CLI $previous/The current source targets **OCI CLI $OCI_VERSION/" README.md
-          sed -i "s/\`boci --version\` prints \`$previous\`/\`boci --version\` prints \`$OCI_VERSION\`/" PLAN.md
-      - uses: actions/cache/restore@v6
-        id: generated
+      - uses: actions/download-artifact@v7
         if: needs.detect.outputs.mode == 'prepare'
         with:
-          path: ${{ runner.temp }}/oci-generated.patch
-          key: oci-generated-v1-${{ needs.detect.outputs.base }}-${{ needs.detect.outputs.version }}
-      - name: Reuse generated parity data
-        if: steps.generated.outputs.cache-hit == 'true'
-        run: git apply "$RUNNER_TEMP/oci-generated.patch"
-      - name: Extract the new Reference CLI
-        if: needs.detect.outputs.mode == 'prepare' && steps.generated.outputs.cache-hit != 'true'
-        run: |
-          bun run extract
-          bun run parity:cases --all --method GET,POST,PUT,PATCH,HEAD,DELETE
-          bun run golden
-          git add -A -- spec test/parity/cases test/parity/golden
-          git diff --cached --binary > "$RUNNER_TEMP/oci-generated.patch"
-          git reset --quiet -- spec test/parity/cases test/parity/golden
-      - uses: actions/cache/save@v6
-        if: needs.detect.outputs.mode == 'prepare' && steps.generated.outputs.cache-hit != 'true'
-        with:
-          path: ${{ runner.temp }}/oci-generated.patch
-          key: ${{ steps.generated.outputs.cache-primary-key }}
+          name: oci-prepared
+          path: ${{ runner.temp }}
+      - name: Apply the prepared upgrade
+        if: needs.detect.outputs.mode == 'prepare'
+        run: git apply "$RUNNER_TEMP/oci-prepared.patch"
       - name: Check whether the generated upgrade needs edits
         id: initial
         if: needs.detect.outputs.mode == 'prepare'
@@ -215,6 +259,7 @@ jobs:
           name: oci-update-patch
           path: ${{ runner.temp }}/oci-update.patch
           if-no-files-found: error
+          overwrite: true
 
   publish:
     needs: [detect, edit]

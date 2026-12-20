@@ -4,17 +4,26 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+  pull_request_review:
+    types: [submitted]
 
 permissions:
   contents: read
 
 concurrency:
   group: oci-reference-update
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   detect:
-    if: github.ref == 'refs/heads/main'
+    if: |
+      (github.event_name != 'pull_request_review' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.user.login == 'coderabbitai[bot]' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.base.ref, 'automation/oci-cli-') &&
+       github.event.pull_request.head.ref == format('{0}-code', github.event.pull_request.base.ref) &&
+       github.event.review.commit_id == github.event.pull_request.head.sha)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,13 +34,16 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       branch: ${{ steps.plan.outputs.branch }}
       issue: ${{ steps.plan.outputs.issue }}
+      data_pr: ${{ steps.plan.outputs.data_pr }}
       pr: ${{ steps.plan.outputs.pr }}
+      review: ${{ steps.plan.outputs.review }}
       base: ${{ steps.plan.outputs.base }}
       payload: ${{ steps.plan.outputs.payload }}
       configured: ${{ steps.credentials.outputs.configured }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'pull_request_review' && 'main' || github.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -40,7 +52,10 @@ jobs:
         run: bun scripts/oci-update.ts
         env:
           GH_TOKEN: ${{ github.token }}
-          CODERABBIT_FIX: ${{ vars.OCI_CODERABBIT_FIX }}
+          REVIEW_BRANCH: ${{ github.event.pull_request.head.ref }}
+          REVIEW_PR: ${{ github.event.pull_request.number }}
+          REVIEW_SHA: ${{ github.event.review.commit_id }}
+          REVIEW_ID: ${{ github.event.review.id }}
       - id: credentials
         if: steps.plan.outputs.mode != ''
         env:
@@ -167,6 +182,7 @@ jobs:
       - name: Repair with Codex through CLIProxyAPI
         if: steps.initial.outcome != 'success'
         env:
+          UPDATE_MODE: ${{ needs.detect.outputs.mode }}
           PLAN: ${{ needs.detect.outputs.payload }}
           CLIPROXY_URL: ${{ vars.OCI_CLIPROXY_URL }}
           CLIPROXY_TOKEN: ${{ secrets.OCI_CLIPROXY_TOKEN }}
@@ -176,13 +192,16 @@ jobs:
         run: bash scripts/oci-repair.sh repair
       - name: Export verified patch
         env:
+          UPDATE_MODE: ${{ needs.detect.outputs.mode }}
           GITHUB_BASE_SHA: ${{ needs.detect.outputs.base }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_BASE_SHA"
           git diff --exit-code --quiet
-          bun scripts/oci-coverage.ts >> "$GITHUB_STEP_SUMMARY"
-          bun fmt README.md AGENTS.md
-          git add -- README.md AGENTS.md
+          if [[ "$UPDATE_MODE" == prepare ]]; then
+            bun scripts/oci-coverage.ts >> "$GITHUB_STEP_SUMMARY"
+            bun fmt README.md AGENTS.md
+            git add -- README.md AGENTS.md
+          fi
           git diff --cached --binary HEAD > "$RUNNER_TEMP/oci-update.patch"
       - uses: actions/upload-artifact@v6
         with:
@@ -195,7 +214,7 @@ jobs:
     needs: [detect, edit]
     if: |
       !cancelled() && needs.detect.outputs.configured == 'true' &&
-      (contains(fromJSON('["request","request-fix","limit"]'), needs.detect.outputs.mode) ||
+      (contains(fromJSON('["resume","request"]'), needs.detect.outputs.mode) ||
        needs.edit.result == 'success')
     runs-on: ubuntu-latest
     env:
@@ -204,18 +223,21 @@ jobs:
       OCI_VERSION: ${{ needs.detect.outputs.version }}
       BRANCH: ${{ needs.detect.outputs.branch }}
       ISSUE: ${{ needs.detect.outputs.issue }}
+      DATA_PR: ${{ needs.detect.outputs.data_pr }}
       PR: ${{ needs.detect.outputs.pr }}
+      REVIEW_ID: ${{ needs.detect.outputs.review }}
       BASE: ${{ needs.detect.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'pull_request_review' && 'main' || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v7
         if: needs.edit.result == 'success'
         with:
           name: oci-update-patch
           path: ${{ runner.temp }}
-      - name: Update the PR and request CodeRabbit review
+      - name: Publish the stack and request review on the code PR
         run: |
           cp scripts/publish-oci-update.sh "$RUNNER_TEMP/publish-oci-update.sh"
           git fetch --no-tags origin "$BASE"

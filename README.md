@@ -2,7 +2,7 @@
 
 **A fast, drop-in replacement for Oracle’s [OCI CLI](https://github.com/oracle/oci-cli).**
 
-Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **37 ms** for `--version`, about **42× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
+Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **37 ms** for `--version`, about **46× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
 
 [Website](https://boci.pages.dev) · [Mirror](https://neves.github.io/boci/) · [Releases](https://github.com/neves/boci/releases) · [npm](https://www.npmjs.com/package/boci-cli) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -133,24 +133,38 @@ These measurements use the stripped Linux x64 glibc binary built with Bun 1.5.0 
 
 |                           |                  boci |                   oci |
 | ------------------------- | --------------------: | --------------------: |
-| Start-up (`--version`)    |             **37 ms** |              1,540 ms |
-| Peak memory (`--version`) |            **31 MiB** |                70 MiB |
+| Start-up (`--version`)    |             **37 ms** |              1,685 ms |
+| Peak memory (`--version`) |            **29 MiB** |                67 MiB |
 | Install size              | **59 MiB** (one file) | 340 MiB (Python venv) |
 
 | Command                                |      oci |   boci | Speedup |
 | -------------------------------------- | -------: | -----: | ------: |
-| `oci --version`                        | 1,540 ms |  37 ms |   41.6× |
-| `oci os --help`                        | 1,650 ms |  48 ms |   34.7× |
-| `oci compute instance launch --help`   | 2,633 ms |  64 ms |   41.5× |
-| Usage error (unknown flag)             | 1,646 ms |  47 ms |   35.0× |
-| `oci os ns get`                        | 1,836 ms |  56 ms |   32.6× |
-| `oci iam region list`                  | 1,743 ms |  67 ms |   26.0× |
-| `oci os bucket list --all` (20 pages)  | 2,280 ms | 202 ms |   11.3× |
-| `oci compute instance list` (5k items) | 5,302 ms | 637 ms |    8.3× |
-| … `--query` (5k items)                 | 4,695 ms | 349 ms |   13.5× |
-| … `--output table` (5k items)          | 4,926 ms | 332 ms |   14.8× |
+| `oci --version`                        | 1,685 ms |  37 ms |   45.6× |
+| `oci os --help`                        | 1,825 ms |  47 ms |   38.8× |
+| `oci compute instance launch --help`   | 2,926 ms |  63 ms |   46.2× |
+| Usage error (unknown flag)             | 1,846 ms |  48 ms |   38.7× |
+| `oci os ns get`                        | 2,035 ms |  55 ms |   37.2× |
+| `oci iam region list`                  | 1,939 ms |  66 ms |   29.3× |
+| `oci os bucket list --all` (20 pages)  | 2,425 ms | 195 ms |   12.4× |
+| `oci compute instance list` (5k items) | 5,855 ms | 650 ms |    9.0× |
+| … `--query` (5k items)                 | 5,211 ms | 340 ms |   15.3× |
+| … `--output table` (5k items)          | 5,440 ms | 342 ms |   15.9× |
 
-Measured on an Intel Celeron N3350 (2 threads) running Linux against oci-cli 3.98.0 on Python 3.12. Timings are medians after the first of 10 runs. API scenarios use a local fake endpoint. Peak memory is measured with a C launcher. Earlier benchmarks used a different machine and different CLI versions. Reproduce with `bun run bench`. [Full results](bench/results/latest.md)
+Measured by the Benchmark baseline workflow on an Intel Celeron N3350 (2 threads) with Ubuntu 24.04 in a rootless container, using oci-cli 3.98.0 on Python 3.12. Timings are medians after the first of 10 runs. API scenarios use a local fake endpoint. Peak memory is measured with a C launcher. Earlier benchmarks used a different machine and different CLI versions. [Full results](bench/results/latest.md) · [Benchmark environment](bench/results/environment.txt)
+
+### Run the benchmark
+
+On Linux, install Bun 1.5.0, `uv`, a C compiler, and LLVM with `llvm-strip` on your `PATH`. From the repository root, run these commands:
+
+```sh
+uv tool install --python 3.12 oci-cli==3.98.0
+bun install --frozen-lockfile
+PATH="$(uv tool dir)/oci-cli/bin:$PATH" bun run bench --runs 10
+```
+
+The benchmark builds the AOT executable, uses local fake API endpoints, and saves the Markdown and JSON reports in `bench/results/`. For a quick check, add `--only 'os --help'`. Filtered runs print their results without replacing the saved reports.
+
+For comparable baseline results, bring the dedicated `boci-benchmark` runner online, then open **Actions → Benchmark baseline → Run workflow** and select `main`. The run summary shows the report, and the downloadable artifact contains the Markdown, JSON, and environment metadata. [Runner setup](CONTRIBUTING.md#benchmark-baseline)
 
 ## How it works
 

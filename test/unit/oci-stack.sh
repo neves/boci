@@ -53,7 +53,13 @@ case "$*" in
     echo "https://github.com/owner/boci/pull/$id" ;;
   "pr view 3 "*"--json state,"*) echo "OPEN $BRANCH ${BRANCH%-code} $(git rev-parse "origin/$BRANCH")" ;;
   "api --paginate "*"/pulls/3/reviews?"*) echo 42 ;;
-  "pr view 3 "*) git rev-parse "origin/$BRANCH" ;;
+  "pr view 3 "*)
+    if [[ -f $HOME/stale ]]; then
+      cat "$HOME/stale"
+      rm "$HOME/stale"
+    else
+      git rev-parse "origin/$BRANCH"
+    fi ;;
   "api --paginate "*"/stacks?"*) cat "$HOME/stacks" ;;
   "api --method POST "*"/stacks "*)
     [[ $* == *"pull_requests[]=2 -F pull_requests[]=3"* ]]
@@ -88,8 +94,10 @@ git diff --binary > "$dir/oci-update.patch"
 git restore src/version.ts
 MODE=repair REVIEW_ID=41 PR=3 DATA_PR=2 BASE=$code_sha bash "$publish"
 [[ $(git rev-parse "origin/$BRANCH") == "$code_sha" ]]
+echo "$code_sha" > "$dir/stale"
 MODE=repair REVIEW_ID=42 PR=3 DATA_PR=2 BASE=$code_sha bash "$publish"
 [[ $(git rev-parse "origin/$data") == "$base_sha" ]]
+[[ ! -e $dir/stale ]]
 [[ $(git show "origin/$BRANCH:src/version.ts") == reviewed ]]
 [[ $(grep -c '@coderabbitai review' "$dir/comments") == 2 ]]
 

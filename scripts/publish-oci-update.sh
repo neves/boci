@@ -113,7 +113,17 @@ if [[ $MODE == prepare || $MODE == resume ]]; then
     "Review the TypeScript and Python changes here. Full offline verification and lint passed on the combined tree. Merge this PR into #$DATA_PR before merging #$DATA_PR into main. Tracks #$ISSUE.")
 fi
 
-test "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)" = "$BASE"
+# GitHub can return the previous PR head briefly after accepting a push.
+for delay in 0 1 2 4 8 16; do
+  if ((delay)); then sleep "$delay"; fi
+  actual=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+  if [[ $actual == "$BASE" ]]; then break; fi
+  echo "Waiting for PR #$PR to reflect $BASE (currently $actual)."
+done
+if [[ $actual != "$BASE" ]]; then
+  echo "PR #$PR does not match the verified commit. Skipping review request." >&2
+  exit 1
+fi
 stack_prs
 comment_once "<!-- boci-oci-review:$BASE -->" \
   "$(printf '@coderabbitai review\n\n<!-- boci-oci-review:%s -->' "$BASE")"

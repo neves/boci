@@ -172282,6 +172282,20 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "FAILED",
+            "DELETING",
+            "UPDATING"
+          ],
+          "attribute_set_type": [
+            "IP_ADDRESS",
+            "CLIENT_PROGRAM",
+            "OS_USER",
+            "DATABASE_USER",
+            "DATABASE_OBJECT"
+          ],
           "in_use": ["YES", "NO"]
         }
       },
@@ -172899,6 +172913,7 @@
             "STOPPED_NEEDS_ATTN",
             "STOPPED_FAILED"
           ],
+          "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
           "lifecycle_state": [
             "INACTIVE",
             "UPDATING",
@@ -173389,6 +173404,7 @@
           ["signature_algorithm", "str", "signatureAlgorithm"]
         ],
         "enums": {
+          "assessment_type": ["LATEST", "SAVED"],
           "certificate_type": ["SERVER", "USER", "TRUSTED"],
           "status": ["VALID", "EXPIRING_SOON", "EXPIRED", "INVALID", "IN_USE"]
         }
@@ -173438,7 +173454,10 @@
           ["database_version", "str", "databaseVersion"],
           ["summary", "CryptoAssessmentFindingSummaryMetrics", "summary"],
           ["items", "list[CryptoAssessmentFindingSummary]", "items"]
-        ]
+        ],
+        "enums": {
+          "assessment_type": ["LATEST", "SAVED"]
+        }
       },
       "CryptoAssessmentFindingSummary": {
         "attributes": [
@@ -173608,6 +173627,17 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "DELETED",
+            "FAILED"
+          ],
+          "type": ["LATEST", "SAVED"],
+          "triggered_by": ["USER", "SYSTEM"],
+          "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
           "posture_category": [
             "QUANTUM_RESISTANT",
             "QUANTUM_CAPABLE",
@@ -173703,6 +173733,13 @@
             "RESISTANT",
             "NOT_RESISTANT",
             "NOT_AVAILABLE",
+            "NOT_APPLICABLE",
+            "NOT_SUPPORTED"
+          ],
+          "fips_mode_configured": [
+            "FIPS_140_2",
+            "FIPS_140_3",
+            "NOT_CONFIGURED",
             "NOT_APPLICABLE",
             "NOT_SUPPORTED"
           ]
@@ -173836,6 +173873,13 @@
             "NOT_APPLICABLE",
             "NOT_SUPPORTED"
           ],
+          "fips_mode_configured": [
+            "FIPS_140_2",
+            "FIPS_140_3",
+            "NOT_CONFIGURED",
+            "NOT_APPLICABLE",
+            "NOT_SUPPORTED"
+          ],
           "quantum_readiness": [
             "RESISTANT",
             "NOT_RESISTANT",
@@ -173872,6 +173916,13 @@
           ],
           "are_weak_cipher_suites_allowed": ["TRUE", "FALSE", "NOT_SUPPORTED"],
           "is_mtls_configured": ["TRUE", "FALSE", "NOT_SUPPORTED"],
+          "fips_mode_configured": [
+            "FIPS_140_2",
+            "FIPS_140_3",
+            "NOT_CONFIGURED",
+            "NOT_APPLICABLE",
+            "NOT_SUPPORTED"
+          ],
           "quantum_readiness": [
             "RESISTANT",
             "NOT_RESISTANT",
@@ -174552,7 +174603,12 @@
           ["planned_action", "str", "plannedAction"],
           ["sync_status", "str", "syncStatus"],
           ["time_last_synced", "datetime", "timeLastSynced"]
-        ]
+        ],
+        "enums": {
+          "difference_type": ["NEW", "MODIFIED", "DELETED"],
+          "planned_action": ["SYNC", "NO_SYNC"],
+          "sync_status": ["SYNCED", "NOT_SYNCED"]
+        }
       },
       "Diffs": {
         "attributes": [
@@ -174745,8 +174801,10 @@
           ["confidence_level", "str", "confidenceLevel"]
         ],
         "enums": {
+          "discovery_type": ["NEW", "MODIFIED", "DELETED"],
           "object_type": ["TABLE", "EDITIONING_VIEW"],
           "relation_type": ["NONE", "APP_DEFINED", "DB_DEFINED"],
+          "planned_action": ["NONE", "ACCEPT", "INVALIDATE", "REJECT"],
           "confidence_level": ["NONE", "HIGH", "MEDIUM", "LOW"]
         }
       },
@@ -174772,7 +174830,8 @@
             "DELETING",
             "DELETED",
             "FAILED"
-          ]
+          ],
+          "discovery_type": ["ALL", "NEW", "MODIFIED", "DELETED"]
         }
       },
       "EnableConditions": {
@@ -174833,6 +174892,15 @@
         ],
         "enums": {
           "severity": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "EVALUATE",
+            "ADVISORY",
+            "PASS",
+            "DEFERRED"
+          ],
+          "oracle_defined_severity": [
             "HIGH",
             "MEDIUM",
             "LOW",
@@ -174926,6 +174994,15 @@
             "PASS",
             "DEFERRED"
           ],
+          "oracle_defined_severity": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "EVALUATE",
+            "ADVISORY",
+            "PASS",
+            "DEFERRED"
+          ],
           "lifecycle_state": ["ACTIVE", "UPDATING", "NEEDS_ATTENTION", "FAILED"]
         }
       },
@@ -174949,7 +175026,36 @@
           ["justification", "str", "justification"],
           ["time_valid_until", "datetime", "timeValidUntil"],
           ["modified_by", "str", "modifiedBy"]
-        ]
+        ],
+        "enums": {
+          "severity": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "EVALUATE",
+            "ADVISORY",
+            "PASS",
+            "DEFERRED"
+          ],
+          "oracle_defined_severity": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "EVALUATE",
+            "ADVISORY",
+            "PASS",
+            "DEFERRED"
+          ],
+          "previous_severity": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "EVALUATE",
+            "ADVISORY",
+            "PASS",
+            "DEFERRED"
+          ]
+        }
       },
       "FirewallConfig": {
         "attributes": [
@@ -175596,7 +175702,16 @@
           ["warning_count", "int", "warningCount"],
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"]
-        ]
+        ],
+        "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "FAILED"
+          ]
+        }
       },
       "MaskingPolicyReferentialRelationCollection": {
         "attributes": [
@@ -176592,7 +176707,18 @@
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
-        ]
+        ],
+        "enums": {
+          "enablement_level": ["DATABASE"],
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "NEEDS_ATTENTION",
+            "FAILED",
+            "DELETING"
+          ]
+        }
       },
       "RegistrationPolicyTargetDatabaseSummary": {
         "attributes": [
@@ -177064,7 +177190,18 @@
           ["difference_type", "str", "differenceType"],
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"]
-        ]
+        ],
+        "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "DELETED",
+            "FAILED"
+          ],
+          "difference_type": ["ALL", "NEW", "MODIFIED", "DELETED"]
+        }
       },
       "SectionStatistics": {
         "attributes": [
@@ -177535,6 +177672,7 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"],
           "override_policy_conditions": ["UNIFIED_AUDIT_POLICY"],
           "lifecycle_state": [
             "CREATING",
@@ -177682,6 +177820,7 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
+          "security_policy_type": ["DATASAFE_MANAGED", "SEEDED_POLICY"],
           "lifecycle_state": [
             "CREATING",
             "UPDATING",
@@ -178835,7 +178974,16 @@
           ["warning_count", "int", "warningCount"],
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"]
-        ]
+        ],
+        "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "FAILED"
+          ]
+        }
       },
       "SubsettingPolicySummary": {
         "attributes": [
@@ -178851,7 +178999,18 @@
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
-        ]
+        ],
+        "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "DELETED",
+            "NEEDS_ATTENTION",
+            "FAILED"
+          ]
+        }
       },
       "SubsettingReport": {
         "attributes": [
@@ -178956,6 +179115,15 @@
           ]
         ],
         "enums": {
+          "lifecycle_state": [
+            "CREATING",
+            "ACTIVE",
+            "UPDATING",
+            "DELETING",
+            "DELETED",
+            "NEEDS_ATTENTION",
+            "FAILED"
+          ],
           "subsetting_status": ["FAILED", "SUCCESS"]
         }
       },
@@ -179257,7 +179425,8 @@
             "DELETING",
             "DELETED",
             "FAILED"
-          ]
+          ],
+          "target_type": ["TARGET_DATABASE", "TARGET_DATABASE_GROUP"]
         }
       },
       "TargetAlertPolicyUnassociatedCollection": {
@@ -179818,6 +179987,15 @@
             "FAILED",
             "DELETING",
             "NEEDS_ATTENTION"
+          ],
+          "audit_policy_category": [
+            "BASIC_ACTIVITY",
+            "ADMIN_USER_ACTIVITY",
+            "USER_ACTIVITY",
+            "ORACLE_PREDEFINED",
+            "COMPLIANCE_STANDARD",
+            "SQL_FIREWALL_AUDITING",
+            "CUSTOM"
           ]
         }
       },
@@ -179854,6 +180032,15 @@
             "DELETING",
             "NEEDS_ATTENTION",
             "DELETED"
+          ],
+          "status": ["ENABLED", "DISABLED"],
+          "enabled_entities": [
+            "ALL_USERS",
+            "INCLUDE_USERS",
+            "INCLUDE_ROLES",
+            "EXCLUDE_USERS",
+            "INCLUDE_USERS_ROLES",
+            "DISABLED"
           ]
         }
       },

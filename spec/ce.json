@@ -1568,7 +1568,11 @@
           ],
           [
             "--service-lb-subnet-ids COMPLEX TYPE",
-            "The two subnets configured to host load balancers in a Kubernetes cluster.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+            "The two subnets configured to host load balancers in a Kubernetes cluster. Deprecated. Use --service-lb-subnet-sets instead. Cannot be specified with --service-lb-subnet-sets.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
+            "--service-lb-subnet-sets COMPLEX TYPE",
+            "Ordered default subnet selections for Kubernetes Service load balancers. Allows at most one PUBLIC item and one PRIVATE item. Each item contains a visibility and subnetIds, with one regional subnet or an ordered pair of AD-local subnets. Network Load Balancers use the first subnet. Cannot be specified with --service-lb-subnet-ids.\nThis is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
           [
             "--dashboard-enabled BOOLEAN",
@@ -1725,6 +1729,9 @@
           "serviceLbSubnetIds": {
             "__bociJsonRef": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604"
           },
+          "serviceLbSubnetSets": {
+            "__bociJsonRef": "43e5f545b946105f3ecaf42c414758fb8c503b84dc915ee5bb59c3a622f09abf"
+          },
           "endpointNsgIds": {
             "__bociJsonRef": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604"
           },
@@ -1766,6 +1773,7 @@
           "defined-tags": "426f8b30629d06e2a410fff358abc444b29939116dbbdb97e6928794f61da96a",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "service-lb-subnet-ids": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604",
+          "service-lb-subnet-sets": "43e5f545b946105f3ecaf42c414758fb8c503b84dc915ee5bb59c3a622f09abf",
           "endpoint-nsg-ids": "96203b32516002aaa620e86fc898de8064ca1f412fd1d281753449879e910604",
           "endpoint-security-attributes": "86cf97dc7f4b1e02be5eeded37766f87aed82e9e520e9925781d49078bc250e1",
           "service-lb-defined-tags": "86cf97dc7f4b1e02be5eeded37766f87aed82e9e520e9925781d49078bc250e1",
@@ -1784,6 +1792,7 @@
         "defined-tags": "container_engine:dict(str, dict(str, object))",
         "freeform-tags": "container_engine:dict(str, string)",
         "service-lb-subnet-ids": "container_engine:list[string]",
+        "service-lb-subnet-sets": "container_engine:list[LoadBalancerSubnetSetDetails]",
         "endpoint-nsg-ids": "container_engine:list[string]",
         "endpoint-security-attributes": "container_engine:dict(str, dict(str, object))",
         "service-lb-defined-tags": "container_engine:dict(str, dict(str, object))",
@@ -1805,6 +1814,25 @@
           "services.container_engine.src.oci_cli_container_engine.generated.containerengine_cli.create_cluster"
         ],
         "checks": [
+          {
+            "when": "kwargs.get('service_lb_subnet_ids') is not None and kwargs.get('service_lb_subnet_sets') is not None",
+            "options": ["service_lb_subnet_ids", "service_lb_subnet_sets"],
+            "message": "Cannot specify --service-lb-subnet-sets with --service-lb-subnet-ids",
+            "test": {
+              "and": [
+                {
+                  "not": {
+                    "none": "service_lb_subnet_ids"
+                  }
+                },
+                {
+                  "not": {
+                    "none": "service_lb_subnet_sets"
+                  }
+                }
+              ]
+            }
+          },
           {
             "when": "kwargs.get('endpoint_nsg_ids') and (not kwargs.get('endpoint_subnet_id'))",
             "options": ["endpoint_nsg_ids", "endpoint_subnet_id"],
@@ -1999,6 +2027,12 @@
             "json": true
           },
           {
+            "target": "options",
+            "path": ["serviceLbConfig", "loadBalancerSubnetSets"],
+            "options": ["service_lb_subnet_sets"],
+            "json": true
+          },
+          {
             "target": "endpoint_config",
             "path": ["subnetId"],
             "options": ["endpoint_subnet_id"]
@@ -2024,6 +2058,31 @@
       },
       "program": {
         "body": [
+          [
+            "if",
+            [
+              "and",
+              [
+                "cmp",
+                "isnot",
+                ["call", "get", ["var", "kwargs"], "service_lb_subnet_ids"],
+                null
+              ],
+              [
+                "cmp",
+                "isnot",
+                ["call", "get", ["var", "kwargs"], "service_lb_subnet_sets"],
+                null
+              ]
+            ],
+            [
+              [
+                "usage",
+                "Cannot specify --service-lb-subnet-sets with --service-lb-subnet-ids"
+              ]
+            ],
+            []
+          ],
           ["set", ["var", "kwargs"], "options", ["dict"]],
           [
             "if",
@@ -3034,6 +3093,59 @@
             "if",
             [
               "and",
+              ["cmp", "in", "service_lb_subnet_sets", ["var", "kwargs"]],
+              [
+                "cmp",
+                "isnot",
+                ["item", ["var", "kwargs"], "service_lb_subnet_sets"],
+                null
+              ]
+            ],
+            [
+              [
+                "if",
+                [
+                  "cmp",
+                  "notin",
+                  "serviceLbConfig",
+                  ["item", ["var", "kwargs"], "options"]
+                ],
+                [
+                  [
+                    "set",
+                    ["item", ["var", "kwargs"], "options"],
+                    "serviceLbConfig",
+                    ["dict"]
+                  ]
+                ],
+                []
+              ],
+              [
+                "set",
+                [
+                  "item",
+                  ["item", ["var", "kwargs"], "options"],
+                  "serviceLbConfig"
+                ],
+                "loadBalancerSubnetSets",
+                [
+                  "fn",
+                  "parse",
+                  "service_lb_subnet_sets",
+                  ["item", ["var", "kwargs"], "service_lb_subnet_sets"]
+                ]
+              ]
+            ],
+            []
+          ],
+          [
+            "do",
+            ["call", "pop", ["var", "kwargs"], "service_lb_subnet_sets", null]
+          ],
+          [
+            "if",
+            [
+              "and",
               ["call", "get", ["var", "kwargs"], "endpoint_nsg_ids"],
               ["not", ["call", "get", ["var", "kwargs"], "endpoint_subnet_id"]]
             ],
@@ -3705,6 +3817,24 @@
           "kind": "option",
           "name": "service_lb_subnet_ids",
           "opts": ["--service-lb-subnet-ids"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "service_lb_subnet_sets",
+          "opts": ["--service-lb-subnet-sets"],
           "secondaryOpts": [],
           "type": "complex type",
           "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
@@ -8168,7 +8298,7 @@
           "maxWaitSeconds": 0,
           "waitIntervalSeconds": 0,
           "options": {
-            "__bociJsonRef": "41c0c43a542c1686a3ce8fa4c4d15c3f53505508eaa9e4db7c57d56b152bb153"
+            "__bociJsonRef": "638e34b5c7216129cf01b8104ab53a87f92fd15de43ecbf55cd1bee33f46b72a"
           },
           "freeformTags": {
             "__bociJsonRef": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a"
@@ -8181,7 +8311,7 @@
           }
         },
         "params": {
-          "options": "41c0c43a542c1686a3ce8fa4c4d15c3f53505508eaa9e4db7c57d56b152bb153",
+          "options": "638e34b5c7216129cf01b8104ab53a87f92fd15de43ecbf55cd1bee33f46b72a",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "defined-tags": "426f8b30629d06e2a410fff358abc444b29939116dbbdb97e6928794f61da96a",
           "image-policy-config": "155d1625dfffffe6decdf812fe45918e61ede49ecaa0bfcfe2dde3eb89287c78"
@@ -20526,6 +20656,16 @@
       "string",
       "string"
     ],
+    "43e5f545b946105f3ecaf42c414758fb8c503b84dc915ee5bb59c3a622f09abf": [
+      {
+        "subnetIds": ["string", "string"],
+        "visibility": "string"
+      },
+      {
+        "subnetIds": ["string", "string"],
+        "visibility": "string"
+      }
+    ],
     "86cf97dc7f4b1e02be5eeded37766f87aed82e9e520e9925781d49078bc250e1": {
       "string1": {
         "string1": {
@@ -20590,7 +20730,7 @@
       "evictionGraceDuration": "string",
       "isForceActionAfterGraceDuration": true
     },
-    "41c0c43a542c1686a3ce8fa4c4d15c3f53505508eaa9e4db7c57d56b152bb153": {
+    "638e34b5c7216129cf01b8104ab53a87f92fd15de43ecbf55cd1bee33f46b72a": {
       "admissionControllerOptions": {
         "isPodSecurityPolicyEnabled": true
       },
@@ -20650,7 +20790,17 @@
         "freeformTags": {
           "tagKey1": "tagValue1",
           "tagKey2": "tagValue2"
-        }
+        },
+        "loadBalancerSubnetSets": [
+          {
+            "subnetIds": ["string", "string"],
+            "visibility": "string"
+          },
+          {
+            "subnetIds": ["string", "string"],
+            "visibility": "string"
+          }
+        ]
       }
     },
     "3c2586f76d1b96dc5eedcc65b6725da82c0d22057bfe65c4ceb0b8dff35d8f71": {
@@ -21223,6 +21373,15 @@
           ["exact_kubernetes_versions", "list[str]", "exactKubernetesVersions"]
         ]
       },
+      "LoadBalancerSubnetSetDetails": {
+        "attributes": [
+          ["visibility", "str", "visibility"],
+          ["subnet_ids", "list[str]", "subnetIds"]
+        ],
+        "enums": {
+          "visibility": ["PUBLIC", "PRIVATE"]
+        }
+      },
       "Node": {
         "attributes": [
           ["id", "str", "id"],
@@ -21352,8 +21511,11 @@
           ["maximum_unavailable", "str", "maximumUnavailable"],
           ["maximum_surge", "str", "maximumSurge"],
           ["is_node_cycling_enabled", "bool", "isNodeCyclingEnabled"],
-          ["cycle_modes", "list[CycleMode]", "cycleModes"]
-        ]
+          ["cycle_modes", "list[str]", "cycleModes"]
+        ],
+        "enums": {
+          "cycle_modes": ["BOOT_VOLUME_REPLACE", "INSTANCE_REPLACE"]
+        }
       },
       "NodePoolNodeConfigDetails": {
         "attributes": [
@@ -21671,7 +21833,12 @@
         "attributes": [
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
-          ["backend_nsg_ids", "list[str]", "backendNsgIds"]
+          ["backend_nsg_ids", "list[str]", "backendNsgIds"],
+          [
+            "load_balancer_subnet_sets",
+            "list[LoadBalancerSubnetSetDetails]",
+            "loadBalancerSubnetSets"
+          ]
         ]
       },
       "ShapeMemoryOptions": {

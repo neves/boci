@@ -20,7 +20,7 @@ promoted cases then follow [parity-change](../parity-change/SKILL.md).
 1. Reproduce: `bun run fuzz --seed <n> --command "<key>"` reproduces a
    Rung 9 finding for that Leaf command key.
 2. Confirm the mismatch is real Reference CLI behavior, not a recording
-   artifact: the fuzzer runs the Reference CLI (`oci-cli==3.98.0`), so its
+   artifact: the fuzzer runs the Reference CLI (`oci-cli==3.99.0`), so its
    output defines correct — never "improve" on it.
 3. Promote: re-run with `--promote` to turn its mismatches into Parity cases
    with goldens, then fix the cause and validate the promoted cases as in

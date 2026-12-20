@@ -115,14 +115,14 @@ export BOCI_FALLBACK=oci
 
 ## Compatibility
 
-The current source targets **OCI CLI 3.98.0**. Published packages may target an earlier version. boci reads `~/.oci/config`, `oci_cli_rc`, and `OCI_CLI_*` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.
+The current source targets **OCI CLI 3.99.0**. Published packages may target an earlier version. boci reads `~/.oci/config`, `oci_cli_rc`, and `OCI_CLI_*` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.
 
 | Coverage                                 |                    Result |
 | ---------------------------------------- | ------------------------: |
-| Commands verified                        |     9,397 of 9,397 (100%) |
+| Commands verified                        |     9,406 of 9,406 (100%) |
 | OCI services                             |                       175 |
-| Generated commands                       |                     8,209 |
-| Hand-written commands                    |                     1,188 |
+| Generated commands                       |                     8,213 |
+| Hand-written commands                    |                     1,193 |
 | [Documented divergences](DIVERGENCES.md) | 17 accepted, 0 unresolved |
 
 See [development](#development) for commands to inspect coverage by service.
@@ -157,7 +157,7 @@ Measured by the Benchmark baseline workflow on an Intel Celeron N3350 (2 threads
 On Linux, install Bun 1.5.0, `uv`, a C compiler, and LLVM with `llvm-strip` on your `PATH`. From the repository root, run these commands:
 
 ```sh
-uv tool install --python 3.12 oci-cli==3.98.0
+uv tool install --python 3.12 oci-cli==3.99.0
 bun install --frozen-lockfile
 PATH="$(uv tool dir)/oci-cli/bin:$PATH" bun run bench --runs 10
 ```
@@ -170,8 +170,8 @@ For comparable baseline results, bring the dedicated `boci-benchmark` runner onl
 
 boci extracts command definitions from Oracle’s CLI at build time. At runtime, it signs requests and calls OCI APIs directly.
 
-1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,397 commands across 175 services.
-2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,209 generated commands and 1,188 hand-written ones.
+1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,406 commands across 175 services.
+2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,213 generated commands and 1,193 hand-written ones.
 3. **Verify.** The offline suite compares requests, output, errors, and exit codes against recorded behavior from Oracle’s CLI.
 
 Decisions are recorded in [`docs/adr/`](docs/adr/), and the vocabulary is in [`GLOSSARY.md`](GLOSSARY.md).
@@ -206,7 +206,7 @@ bun run build
 | `bun run bench`         | oci vs boci benchmark (`bench:live` adds real API calls)    |
 | `bun run build`         | Compile `dist/boci`                                         |
 
-The reference CLI is `oci-cli==3.98.0`. Install it with `uv tool install --python 3.12 oci-cli==3.98.0`.
+The reference CLI is `oci-cli==3.99.0`. Install it with `uv tool install --python 3.12 oci-cli==3.99.0`.
 
 Inspect the [implementation plan](PLAN.md) and check verification status for all services or a single service.
 
@@ -250,7 +250,7 @@ Bun compiles TypeScript into one self-contained executable that starts in millis
 
 ### What accounts for the binary size?
 
-The Linux x64 glibc executable is about 59 MiB. Bun compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all 9,397 commands in about 3.3 MiB. Every release target uses AOT and runtime trimming on a native runner. The workflow strips native symbols and runs each binary before publication.
+The Linux x64 glibc executable is about 59 MiB. Bun compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all 9,406 commands in about 3.3 MiB. Every release target uses AOT and runtime trimming on a native runner. The workflow strips native symbols and runs each binary before publication.
 
 ### Which OCI CLI version does boci match?
 

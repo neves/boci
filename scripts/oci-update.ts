@@ -8,7 +8,7 @@ if (!repository || !output)
 
 const stableVersion = /^\d+\.\d+\.\d+$/;
 const reviewer = "coderabbitai[bot]";
-const repairTitle = "Apply CodeRabbit findings for OCI ";
+const reviewEvent = process.env.GITHUB_EVENT_NAME === "pull_request_review";
 
 async function api<T>(path: string): Promise<T> {
   return Bun.$`gh api ${path}`.quiet().json();
@@ -34,6 +34,9 @@ type Release = { tag_name: string; html_url: string };
 type Issue = { number: number; title: string; state: string; body: string };
 type Pull = {
   number: number;
+  state: string;
+  body: string | null;
+  base: { ref: string };
   head: { sha: string; repo: { full_name: string } };
 };
 type Review = {
@@ -52,9 +55,16 @@ type Finding = {
   user: { login: string };
 };
 
-const release = await api<Release>("repos/oracle/oci-cli/releases/latest");
-const version = release.tag_name.replace(/^v/, "");
+const release = reviewEvent
+  ? undefined
+  : await api<Release>("repos/oracle/oci-cli/releases/latest");
+const version = release
+  ? release.tag_name.replace(/^v/, "")
+  : /^automation\/oci-cli-(\d+\.\d+\.\d+)-code$/.exec(
+      process.env.REVIEW_BRANCH ?? "",
+    )?.[1];
 if (
+  !version ||
   !stableVersion.test(version) ||
   !stableVersion.test(index.referenceVersion)
 ) {
@@ -62,35 +72,37 @@ if (
 }
 if (compareVersion(version, index.referenceVersion) <= 0) process.exit(0);
 
-const packageInfo = await fetch(
-  `https://pypi.org/pypi/oci-cli/${version}/json`,
-  {
-    signal: AbortSignal.timeout(15_000),
-  },
-);
-if (packageInfo.status === 404) {
-  console.log(`Waiting for OCI CLI ${version} on PyPI.`);
-  process.exit(0);
-}
-if (!packageInfo.ok) throw new Error(`PyPI returned ${packageInfo.status}.`);
-const published = await packageInfo.json();
-if (
-  typeof published !== "object" ||
-  published === null ||
-  !("urls" in published) ||
-  !Array.isArray(published.urls)
-)
-  throw new Error("Invalid PyPI release metadata.");
-if (
-  !published.urls.some(
-    (file: unknown) =>
-      typeof file === "object" &&
-      file !== null &&
-      "yanked" in file &&
-      file.yanked === false,
+if (release) {
+  const packageInfo = await fetch(
+    `https://pypi.org/pypi/oci-cli/${version}/json`,
+    {
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (packageInfo.status === 404) {
+    console.log(`Waiting for OCI CLI ${version} on PyPI.`);
+    process.exit(0);
+  }
+  if (!packageInfo.ok) throw new Error(`PyPI returned ${packageInfo.status}.`);
+  const published = await packageInfo.json();
+  if (
+    typeof published !== "object" ||
+    published === null ||
+    !("urls" in published) ||
+    !Array.isArray(published.urls)
   )
-)
-  process.exit(0);
+    throw new Error("Invalid PyPI release metadata.");
+  if (
+    !published.urls.some(
+      (file: unknown) =>
+        typeof file === "object" &&
+        file !== null &&
+        "yanked" in file &&
+        file.yanked === false,
+    )
+  )
+    process.exit(0);
+}
 
 const title = `Update boci for OCI CLI ${version}`;
 let issue = (
@@ -98,7 +110,7 @@ let issue = (
     `repos/${repository}/issues?state=all&per_page=100`,
   )
 ).find((item) => !item.pull_request && item.title === title);
-if (!issue) {
+if (!issue && release) {
   issue =
     await Bun.$`gh api --method POST ${`repos/${repository}/issues`} -f title=${title} -f body=${[
       `Update the Reference CLI from ${index.referenceVersion} to ${version}.`,
@@ -110,52 +122,62 @@ if (!issue) {
 }
 if (!issue || issue.state !== "open") process.exit(0);
 
-const branch = `automation/oci-cli-${version}`;
+const dataBranch = `automation/oci-cli-${version}`;
+const branch = `${dataBranch}-code`;
 const owner = repository.split("/")[0];
-const [pr] = await api<Pull[]>(
-  `repos/${repository}/pulls?state=open&base=main&head=${encodeURIComponent(`${owner}:${branch}`)}`,
+async function latestPull(head: string) {
+  const [pull] = await api<Pull[]>(
+    `repos/${repository}/pulls?state=all&head=${encodeURIComponent(`${owner}:${head}`)}&sort=created&direction=desc&per_page=1`,
+  );
+  if (pull && pull.head.repo.full_name !== repository)
+    throw new Error("The update branch must belong to this repository.");
+  return pull;
+}
+
+const [data, pr] = await Promise.all([
+  latestPull(dataBranch),
+  latestPull(branch),
+]);
+if (
+  (data && (data.state !== "open" || data.base.ref !== "main")) ||
+  (pr && (!data || pr.state !== "open" || pr.base.ref !== dataBranch))
+) {
+  console.log(
+    "The upgrade stack was closed or retargeted. Leaving it unchanged.",
+  );
+  process.exit(0);
+}
+if (
+  reviewEvent &&
+  (!pr ||
+    String(pr.number) !== process.env.REVIEW_PR ||
+    pr.head.sha !== process.env.REVIEW_SHA)
+) {
+  console.log("Ignoring a review for an outdated upgrade head.");
+  process.exit(0);
+}
+const pending = data?.body?.match(
+  /^<!-- boci-oci-stack:([a-f0-9]{40}):([a-f0-9]{40}) -->$/m,
 );
+if (data && !pr && pending?.[1] !== data.head.sha) {
+  console.log(
+    "No matching pending code branch. Leaving the existing PR unchanged.",
+  );
+  process.exit(0);
+}
 const target = {
   version,
   branch,
   issue: issue.number,
+  dataPr: data?.number ?? 0,
   pr: pr?.number ?? 0,
-  base: pr?.head.sha ?? process.env.GITHUB_SHA,
+  base: pr?.head.sha ?? pending?.[2] ?? process.env.GITHUB_SHA,
 };
 let findings: { location: string; body: string }[] = [];
-let mode = "prepare";
+let mode = data ? "resume" : "prepare";
 
+let reviewId = 0;
 if (pr) {
-  if (pr.head.repo.full_name !== repository) {
-    throw new Error("The update branch must belong to this repository.");
-  }
-  const comments = await pages<{
-    body: string;
-    author_association: string;
-    created_at: string;
-  }>(`repos/${repository}/issues/${pr.number}/comments?per_page=100`);
-  if (
-    comments.some(
-      (comment) =>
-        ["OWNER", "MEMBER", "COLLABORATOR"].includes(
-          comment.author_association,
-        ) &&
-        comment.body
-          .split("\n")
-          .includes(`<!-- boci-oci-review-no-change:${pr.head.sha} -->`),
-    )
-  ) {
-    console.log(`PR #${pr.number} requires maintainer review.`);
-    process.exit(0);
-  }
-  const commits = await pages<{ commit: { message: string } }>(
-    `repos/${repository}/pulls/${pr.number}/commits?per_page=100`,
-  );
-  const repairs = commits.filter(
-    ({ commit }) =>
-      commit.message.startsWith(`${repairTitle}${version}\n`) ||
-      commit.message === `${repairTitle}${version}`,
-  ).length;
   const reviews = (
     await pages<Review>(
       `repos/${repository}/pulls/${pr.number}/reviews?per_page=100`,
@@ -166,10 +188,43 @@ if (pr) {
       item.commit_id === pr.head.sha &&
       ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(item.state),
   );
-  if (!reviews.length) {
+  const latest = reviews.at(-1);
+  if (reviewEvent && (!latest || String(latest.id) !== process.env.REVIEW_ID)) {
+    console.log("Ignoring a superseded or unrelated review.");
+    process.exit(0);
+  }
+  if (!latest) {
     mode = "request";
+  } else if (latest.state === "APPROVED") {
+    mode = "approved";
   } else {
-    const ids = new Set(reviews.map(({ id }) => id));
+    reviewId = latest.id;
+    const comments = await pages<{ body: string; author_association: string }>(
+      `repos/${repository}/issues/${pr.number}/comments?per_page=100`,
+    );
+    if (
+      comments.some(
+        (comment) =>
+          ["OWNER", "MEMBER", "COLLABORATOR"].includes(
+            comment.author_association,
+          ) &&
+          comment.body
+            .split("\n")
+            .includes(
+              `<!-- boci-oci-review-no-change:${pr.head.sha}:${reviewId} -->`,
+            ),
+      )
+    ) {
+      console.log(
+        "No verified correction for this review. Waiting for new feedback.",
+      );
+      process.exit(0);
+    }
+    const ids = new Set(
+      reviews
+        .slice(reviews.findLastIndex((r) => r.state === "APPROVED") + 1)
+        .map((r) => r.id),
+    );
     findings = (
       await pages<Finding>(
         `repos/${repository}/pulls/${pr.number}/comments?per_page=100`,
@@ -185,37 +240,15 @@ if (pr) {
         location: `${item.path}:${item.line ?? 0}`,
         body: item.body,
       }));
-    for (const review of reviews) {
-      if (
-        review.state === "CHANGES_REQUESTED" ||
-        /outside diff range comments/i.test(review.body)
-      ) {
-        findings.push({ location: "Review summary", body: review.body });
-      }
+    if (
+      latest.state === "CHANGES_REQUESTED" ||
+      /outside diff range comments|nitpick comments|actionable comments|actionable-findings-layout/i.test(
+        latest.body,
+      )
+    ) {
+      findings.push({ location: "Review summary", body: latest.body });
     }
-    mode = findings.length ? (repairs < 3 ? "repair" : "limit") : "reviewed";
-    if (mode === "repair" && process.env.CODERABBIT_FIX === "true") {
-      const requests = comments.filter(
-        (comment) =>
-          ["OWNER", "MEMBER", "COLLABORATOR"].includes(
-            comment.author_association,
-          ) &&
-          comment.body
-            .split("\n")
-            .some((line) => /^<!-- boci-oci-fix:[a-f0-9]{40} -->$/.test(line)),
-      );
-      const requested = requests.find((item) =>
-        item.body.split("\n").includes(`<!-- boci-oci-fix:${pr.head.sha} -->`),
-      );
-      if (!requested && requests.length < 3) {
-        mode = "request-fix";
-      } else if (
-        requested &&
-        Date.now() - Date.parse(requested.created_at) < 12 * 60 * 60 * 1000
-      ) {
-        mode = "wait-fix";
-      }
-    }
+    mode = findings.length ? "repair" : "awaiting-approval";
   }
 }
 
@@ -226,7 +259,7 @@ if (payload.length > 90_000)
   throw new Error("Review exceeds the automatic repair limit.");
 await appendFile(
   output,
-  `mode=${mode}\nversion=${version}\nbranch=${branch}\nissue=${target.issue}\npr=${target.pr}\nbase=${target.base}\npayload=${payload}\n`,
+  `mode=${mode}\nversion=${version}\nbranch=${branch}\ndata_pr=${target.dataPr}\nissue=${target.issue}\npr=${target.pr}\nreview=${reviewId}\nbase=${target.base}\npayload=${payload}\n`,
 );
 console.log(
   `OCI CLI ${version}: ${mode} (issue #${target.issue}${pr ? `, PR #${pr.number}` : ""}).`,

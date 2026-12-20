@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["oci-cli==3.98.0"]
+# dependencies = ["oci-cli==3.99.0"]
 # ///
 """Golden data for boci's request signer: oci.signer.Signer on fixed-date requests,
 signed with the committed throwaway test key (test/fixtures/fake_oci_api_key.pem)."""

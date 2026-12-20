@@ -1,6 +1,6 @@
 # boci
 
-A Bun drop-in for Oracle's `oci` CLI (all 9,397 leaf commands verified against `oci-cli==3.98.0`; Ladder complete). Read [GLOSSARY.md](GLOSSARY.md) for vocabulary and [docs/adr/](docs/adr/) for the decisions that must not be "fixed". [PLAN.md](PLAN.md) is the Ladder.
+A Bun drop-in for Oracle's `oci` CLI (9,406 of 9,406 (100%) leaf commands verified against `oci-cli==3.99.0`; Ladder complete). Read [GLOSSARY.md](GLOSSARY.md) for vocabulary and [docs/adr/](docs/adr/) for the decisions that must not be "fixed". [PLAN.md](PLAN.md) is the Ladder.
 
 This guide holds only the always-required rules. Specialized procedures are
 repository-local skills under `.agents/skills/` — load only the one the task
@@ -19,7 +19,7 @@ conflicting permissions) per
 
 ## Ground rules
 
-- The Reference CLI is `oci-cli==3.98.0` on Python 3.12, installed with `uv tool install --python 3.12 oci-cli==3.98.0`. Its behavior defines correct. Never "improve" on it.
+- The Reference CLI is `oci-cli==3.99.0` on Python 3.12, installed with `uv tool install --python 3.12 oci-cli==3.99.0`. Its behavior defines correct. Never "improve" on it.
 - Bun-native code (use the `bun` skill). No runtime dependencies except a JMESPath library. No OCI SDK.
 - Put reusable code specific to boci in `src/lib/`. Put generic helpers that can be reused outside boci in `src/utils/`.
 - **Verification** (authoritative summary; README/CONTRIBUTING cross-reference this). Report the scope `verify` prints (`[mode: reason]`); never call a `none`/`scoped`/`sample` run "full":

@@ -334,7 +334,7 @@ async function measure(
 const ociBin = Bun.which("oci");
 if (!ociBin)
   throw new Error(
-    "oci not found: uv tool install --python 3.12 oci-cli==3.98.0",
+    "oci not found: uv tool install --python 3.12 oci-cli==3.99.0",
   );
 const ociVenv = `${(await Bun.$`uv tool dir`.text()).trim()}/oci-cli`;
 const ociPython = `${ociVenv}/bin/python`;

@@ -4513,7 +4513,7 @@
           ],
           [
             "--schedule-recurrences TEXT",
-            "Specifies the frequency according to when the schedule will be run, in the x-obmcs-recurring-time format described in [RFC 5545 section 3.3.10]. Supported values are : ONE_TIME, DAILY, WEEKLY and MONTHLY. [required]"
+            "Specifies the frequency according to when the schedule will be run, in the x-obmcs-recurring-time format described in [RFC 5545 section 3.3.10]. Supported values are: ONETIME, DAILY, WEEKLY, MONTHLY for COST_ANALYSIS report type. ONETIME and EVERY_INVOICE for INVOICE_RECONCILIATION report type. [required]"
           ],
           [
             "--time-scheduled DATETIME",
@@ -4521,12 +4521,28 @@
           ],
           ["--description TEXT", "The description of the schedule."],
           [
-            "--output-file-format [CSV|PDF]",
+            "--report-type TEXT",
+            "The scheduled report type. Defaults to COST_ANALYSIS when omitted. COST_ANALYSIS supports ONETIME, DAILY, WEEKLY, and MONTHLY recurrences and must not specify invoiceId. INVOICE_RECONCILIATION supports ONETIME and EVERY_INVOICE recurrences. For INVOICE_RECONCILIATION, invoiceId is required for ONETIME and must not be specified for EVERY_INVOICE. For COST_ANALYSIS, specify exactly one of savedReportId or queryProperties. For INVOICE_RECONCILIATION, queryProperties and savedReportId must not be specified. Requests containing either property are rejected."
+          ],
+          [
+            "--time-schedule-ended DATETIME",
+            "The date and time after which no new scheduled runs are created.\n\b\nThe following datetime formats are supported:\n\b\nUTC with microseconds\n***********************\nFormat: YYYY-MM-DDTHH:mm:ss.ssssssTZD\nExample: 2017-09-15T20:30:00.123456Z\n\b\nUTC with milliseconds\n***********************\nFormat: YYYY-MM-DDTHH:mm:ss.sssTZD\nExample: 2017-09-15T20:30:00.123Z\n\b\nUTC without milliseconds\n**************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample: 2017-09-15T20:30:00Z\n\b\nUTC with minute precision\n**************************\nFormat: YYYY-MM-DDTHH:mmTZD\nExample: 2017-09-15T20:30Z\n\b\nTimezone with microseconds\n***************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00.456789-08:00,\n2017-09-15T12:30:00.456789-0800\n\b\nTimezone with milliseconds\n***************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00.456-08:00,\n2017-09-15T12:30:00.456-0800\n\b\nTimezone without milliseconds\n*******************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00-08:00,\n2017-09-15T12:30:00-0800\n\b\nTimezone with minute precision\n*******************************\nFormat: YYYY-MM-DDTHH:mmTZD\nExample:\n2017-09-15T12:30-08:00,\n2017-09-15T12:30-0800\n\b\nShort date and time\n********************\nThe timezone for this date and time will be taken as UTC (Needs to be surrounded by single or double quotes)\nFormat: 'YYYY-MM-DD HH:mm' or \"YYYY-MM-DD HH:mm\"\nExample: '2017-09-15 17:25'\n\b\nDate Only\n*********\nThis date will be taken as midnight UTC of that day\nFormat: YYYY-MM-DD\nExample: 2017-09-15\n\b\nEpoch seconds\n**************\nExample: 1412195400\n    "
+          ],
+          [
+            "--output-file-format [CSV|PDF|PARQUET]",
             "Specifies the supported output file format."
           ],
           [
+            "--output-options COMPLEX TYPE",
+            "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
+          ],
+          [
             "--saved-report-id TEXT",
-            "The saved report ID which can also be used to generate a query."
+            "The identifier of the saved Cost Analysis report used by this schedule. For COST_ANALYSIS, specify exactly one of savedReportId or queryProperties. Must not be specified for INVOICE_RECONCILIATION."
+          ],
+          [
+            "--invoice-id TEXT",
+            "The OCID of the billing invoice for which to generate the reconciliation report. Required when reportType is INVOICE_RECONCILIATION and scheduleRecurrences is ONETIME. Must not be specified for EVERY_INVOICE or COST_ANALYSIS schedules."
           ],
           [
             "--query-properties COMPLEX TYPE",
@@ -4576,11 +4592,17 @@
           "scheduleRecurrences": "string",
           "timeScheduled": "2017-01-01T00:00:00+00:00",
           "description": "string",
-          "outputFileFormat": "CSV|PDF",
+          "reportType": "string",
+          "timeScheduleEnded": "2017-01-01T00:00:00+00:00",
+          "outputFileFormat": "CSV|PDF|PARQUET",
           "savedReportId": "string",
+          "invoiceId": "string",
           "waitForState": ["ACTIVE|INACTIVE"],
           "maxWaitSeconds": 0,
           "waitIntervalSeconds": 0,
+          "outputOptions": {
+            "__bociJsonRef": "c18ce89e82e7709f85eedbc0cbf45f00aab3d26c934a13e2c2ce48a8a1ea3963"
+          },
           "resultLocation": {
             "__bociJsonRef": "8969e0c272b491db8797e17cecb721995f665bb51885b73f5658b514c5b3ce3d"
           },
@@ -4595,6 +4617,7 @@
           }
         },
         "params": {
+          "output-options": "c18ce89e82e7709f85eedbc0cbf45f00aab3d26c934a13e2c2ce48a8a1ea3963",
           "result-location": "8969e0c272b491db8797e17cecb721995f665bb51885b73f5658b514c5b3ce3d",
           "query-properties": "a0ce1e912bdb7441330ce1bb36c075b444db5b0550dc0239e6ae0af9a1967900",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
@@ -4602,6 +4625,7 @@
         }
       },
       "complexTypes": {
+        "output-options": "usage_api:OutputOptions",
         "result-location": "usage_api:ResultLocation",
         "query-properties": "usage_api:QueryProperties",
         "freeform-tags": "usage_api:dict(str, string)",
@@ -4682,6 +4706,20 @@
         {
           "target": "body",
           "bodyArg": "create_schedule_details",
+          "key": ["reportType"],
+          "param": "report_type",
+          "when": "report_type is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_schedule_details",
+          "key": ["timeScheduleEnded"],
+          "param": "time_schedule_ended",
+          "when": "time_schedule_ended is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_schedule_details",
           "key": ["outputFileFormat"],
           "param": "output_file_format",
           "when": "output_file_format is not None"
@@ -4689,9 +4727,24 @@
         {
           "target": "body",
           "bodyArg": "create_schedule_details",
+          "key": ["outputOptions"],
+          "transform": "parse_json_parameter",
+          "param": "output_options",
+          "when": "output_options is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_schedule_details",
           "key": ["savedReportId"],
           "param": "saved_report_id",
           "when": "saved_report_id is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "create_schedule_details",
+          "key": ["invoiceId"],
+          "param": "invoice_id",
+          "when": "invoice_id is not None"
         },
         {
           "target": "body",
@@ -4831,6 +4884,43 @@
         },
         {
           "kind": "option",
+          "name": "report_type",
+          "opts": ["--report-type"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "time_schedule_ended",
+          "opts": ["--time-schedule-ended"],
+          "secondaryOpts": [],
+          "type": "datetime",
+          "typeClass": "oci_cli.custom_types.cli_datetime.CliDatetime",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "datetimeRounding": null,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
           "name": "output_file_format",
           "opts": ["--output-file-format"],
           "secondaryOpts": [],
@@ -4844,8 +4934,26 @@
           "hidden": false,
           "expose": true,
           "eager": false,
-          "choices": ["CSV", "PDF"],
+          "choices": ["CSV", "PDF", "PARQUET"],
           "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "output_options",
+          "opts": ["--output-options"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -4853,6 +4961,24 @@
           "kind": "option",
           "name": "saved_report_id",
           "opts": ["--saved-report-id"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "invoice_id",
+          "opts": ["--invoice-id"],
           "secondaryOpts": [],
           "type": "text",
           "typeClass": "click.types.StringParamType",
@@ -5734,9 +5860,18 @@
         "records": [
           ["--schedule-id TEXT", "The schedule unique OCID. [required]"],
           ["--description TEXT", "The description of the schedule."],
+          ["--report-type TEXT", "The scheduled report type."],
           [
-            "--output-file-format [CSV|PDF]",
+            "--time-schedule-ended DATETIME",
+            "The date and time after which no new scheduled runs are created.\n\b\nThe following datetime formats are supported:\n\b\nUTC with microseconds\n***********************\nFormat: YYYY-MM-DDTHH:mm:ss.ssssssTZD\nExample: 2017-09-15T20:30:00.123456Z\n\b\nUTC with milliseconds\n***********************\nFormat: YYYY-MM-DDTHH:mm:ss.sssTZD\nExample: 2017-09-15T20:30:00.123Z\n\b\nUTC without milliseconds\n**************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample: 2017-09-15T20:30:00Z\n\b\nUTC with minute precision\n**************************\nFormat: YYYY-MM-DDTHH:mmTZD\nExample: 2017-09-15T20:30Z\n\b\nTimezone with microseconds\n***************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00.456789-08:00,\n2017-09-15T12:30:00.456789-0800\n\b\nTimezone with milliseconds\n***************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00.456-08:00,\n2017-09-15T12:30:00.456-0800\n\b\nTimezone without milliseconds\n*******************************\nFormat: YYYY-MM-DDTHH:mm:ssTZD\nExample:\n2017-09-15T12:30:00-08:00,\n2017-09-15T12:30:00-0800\n\b\nTimezone with minute precision\n*******************************\nFormat: YYYY-MM-DDTHH:mmTZD\nExample:\n2017-09-15T12:30-08:00,\n2017-09-15T12:30-0800\n\b\nShort date and time\n********************\nThe timezone for this date and time will be taken as UTC (Needs to be surrounded by single or double quotes)\nFormat: 'YYYY-MM-DD HH:mm' or \"YYYY-MM-DD HH:mm\"\nExample: '2017-09-15 17:25'\n\b\nDate Only\n*********\nThis date will be taken as midnight UTC of that day\nFormat: YYYY-MM-DD\nExample: 2017-09-15\n\b\nEpoch seconds\n**************\nExample: 1412195400\n    "
+          ],
+          [
+            "--output-file-format [CSV|PDF|PARQUET]",
             "Specifies the supported output file format."
+          ],
+          [
+            "--output-options COMPLEX TYPE",
+            "This is a complex type whose value must be valid JSON. The value can be provided as a string on the command line or passed in as a file using\nthe file://path/to/file syntax.\n\nThe --generate-param-json-input option can be used to generate an example of the JSON which must be provided. We recommend storing this example\nin a file, modifying it as needed and then passing it back in via the file:// syntax."
           ],
           [
             "--result-location COMPLEX TYPE",
@@ -5788,11 +5923,16 @@
         "full": {
           "scheduleId": "string",
           "description": "string",
-          "outputFileFormat": "CSV|PDF",
+          "reportType": "string",
+          "timeScheduleEnded": "2017-01-01T00:00:00+00:00",
+          "outputFileFormat": "CSV|PDF|PARQUET",
           "ifMatch": "string",
           "waitForState": ["ACTIVE|INACTIVE"],
           "maxWaitSeconds": 0,
           "waitIntervalSeconds": 0,
+          "outputOptions": {
+            "__bociJsonRef": "c18ce89e82e7709f85eedbc0cbf45f00aab3d26c934a13e2c2ce48a8a1ea3963"
+          },
           "resultLocation": {
             "__bociJsonRef": "8969e0c272b491db8797e17cecb721995f665bb51885b73f5658b514c5b3ce3d"
           },
@@ -5804,12 +5944,14 @@
           }
         },
         "params": {
+          "output-options": "c18ce89e82e7709f85eedbc0cbf45f00aab3d26c934a13e2c2ce48a8a1ea3963",
           "result-location": "8969e0c272b491db8797e17cecb721995f665bb51885b73f5658b514c5b3ce3d",
           "freeform-tags": "4ce3363a1c24fa3d1a817a460cc3ce1389be1a64436a42711fe6d08a659ec77a",
           "defined-tags": "426f8b30629d06e2a410fff358abc444b29939116dbbdb97e6928794f61da96a"
         }
       },
       "complexTypes": {
+        "output-options": "usage_api:OutputOptions",
         "result-location": "usage_api:ResultLocation",
         "freeform-tags": "usage_api:dict(str, string)",
         "defined-tags": "usage_api:dict(str, dict(str, object))"
@@ -5842,7 +5984,12 @@
         "body": "update_schedule_details",
         "responseType": "Schedule",
         "paginated": false,
-        "updateConfirm": ["result_location", "freeform_tags", "defined_tags"],
+        "updateConfirm": [
+          "output_options",
+          "result_location",
+          "freeform_tags",
+          "defined_tags"
+        ],
         "lifecycleGetter": "get_schedule"
       },
       "bindings": [
@@ -5872,9 +6019,31 @@
         {
           "target": "body",
           "bodyArg": "update_schedule_details",
+          "key": ["reportType"],
+          "param": "report_type",
+          "when": "report_type is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_schedule_details",
+          "key": ["timeScheduleEnded"],
+          "param": "time_schedule_ended",
+          "when": "time_schedule_ended is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_schedule_details",
           "key": ["outputFileFormat"],
           "param": "output_file_format",
           "when": "output_file_format is not None"
+        },
+        {
+          "target": "body",
+          "bodyArg": "update_schedule_details",
+          "key": ["outputOptions"],
+          "transform": "parse_json_parameter",
+          "param": "output_options",
+          "when": "output_options is not None"
         },
         {
           "target": "body",
@@ -5941,6 +6110,43 @@
         },
         {
           "kind": "option",
+          "name": "report_type",
+          "opts": ["--report-type"],
+          "secondaryOpts": [],
+          "type": "text",
+          "typeClass": "click.types.StringParamType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "time_schedule_ended",
+          "opts": ["--time-schedule-ended"],
+          "secondaryOpts": [],
+          "type": "datetime",
+          "typeClass": "oci_cli.custom_types.cli_datetime.CliDatetime",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
+          "datetimeRounding": null,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
           "name": "output_file_format",
           "opts": ["--output-file-format"],
           "secondaryOpts": [],
@@ -5954,8 +6160,26 @@
           "hidden": false,
           "expose": true,
           "eager": false,
-          "choices": ["CSV", "PDF"],
+          "choices": ["CSV", "PDF", "PARQUET"],
           "caseSensitive": true,
+          "clickRequired": false,
+          "callback": "oci-default"
+        },
+        {
+          "kind": "option",
+          "name": "output_options",
+          "opts": ["--output-options"],
+          "secondaryOpts": [],
+          "type": "complex type",
+          "typeClass": "oci_cli.custom_types.cli_complex_type.CliComplexType",
+          "required": false,
+          "multiple": false,
+          "nargs": 1,
+          "isFlag": false,
+          "count": false,
+          "hidden": false,
+          "expose": true,
+          "eager": false,
           "clickRequired": false,
           "callback": "oci-default"
         },
@@ -8712,6 +8936,12 @@
         "__bociJsonNumber": "0.0"
       }
     },
+    "c18ce89e82e7709f85eedbc0cbf45f00aab3d26c934a13e2c2ce48a8a1ea3963": {
+      "csv": {
+        "rowCount": 0,
+        "shouldSplitFiles": true
+      }
+    },
     "8969e0c272b491db8797e17cecb721995f665bb51885b73f5658b514c5b3ce3d": [
       "This parameter should actually be a JSON object rather than an array - pick one of the following object variants to use",
       {
@@ -8933,6 +9163,12 @@
           "graph": ["BARS", "LINES", "STACKED_LINES"]
         }
       },
+      "CsvOutputOptions": {
+        "attributes": [
+          ["should_split_files", "bool", "shouldSplitFiles"],
+          ["row_count", "int", "rowCount"]
+        ]
+      },
       "CustomTable": {
         "attributes": [
           ["id", "str", "id"],
@@ -9028,7 +9264,10 @@
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
-        ]
+        ],
+        "enums": {
+          "lifecycle_state": ["ACTIVE", "INACTIVE"]
+        }
       },
       "Filter": {
         "attributes": [
@@ -9062,6 +9301,9 @@
           "location_type": ["OBJECT_STORAGE"]
         },
         "discriminator": "ResultLocation"
+      },
+      "OutputOptions": {
+        "attributes": [["csv", "CsvOutputOptions", "csv"]]
       },
       "Query": {
         "attributes": [
@@ -9101,6 +9343,13 @@
         "attributes": [
           ["id", "str", "id"],
           ["query_definition", "QueryDefinition", "queryDefinition"]
+        ]
+      },
+      "ReportGenerationSummary": {
+        "attributes": [
+          ["time_range_start", "datetime", "timeRangeStart"],
+          ["time_range_end", "datetime", "timeRangeEnd"],
+          ["target_report_id", "str", "targetReportId"]
         ]
       },
       "ReportQuery": {
@@ -9172,8 +9421,12 @@
           ["result_location", "ResultLocation", "resultLocation"],
           ["description", "str", "description"],
           ["time_next_run", "datetime", "timeNextRun"],
+          ["report_type", "str", "reportType"],
+          ["time_schedule_ended", "datetime", "timeScheduleEnded"],
           ["output_file_format", "str", "outputFileFormat"],
+          ["output_options", "OutputOptions", "outputOptions"],
           ["saved_report_id", "str", "savedReportId"],
+          ["invoice_id", "str", "invoiceId"],
           ["schedule_recurrences", "str", "scheduleRecurrences"],
           ["time_scheduled", "datetime", "timeScheduled"],
           ["query_properties", "QueryProperties", "queryProperties"],
@@ -9184,7 +9437,8 @@
           ["system_tags", "dict(str, dict(str, object))", "systemTags"]
         ],
         "enums": {
-          "output_file_format": ["CSV", "PDF"],
+          "report_type": ["COST_ANALYSIS", "INVOICE_RECONCILIATION"],
+          "output_file_format": ["CSV", "PDF", "PARQUET"],
           "lifecycle_state": ["ACTIVE", "INACTIVE"]
         }
       },
@@ -9197,13 +9451,22 @@
           ["name", "str", "name"],
           ["description", "str", "description"],
           ["time_next_run", "datetime", "timeNextRun"],
+          ["report_type", "str", "reportType"],
+          ["time_schedule_ended", "datetime", "timeScheduleEnded"],
+          ["output_file_format", "str", "outputFileFormat"],
+          ["output_options", "OutputOptions", "outputOptions"],
           ["schedule_recurrences", "str", "scheduleRecurrences"],
           ["time_scheduled", "datetime", "timeScheduled"],
           ["freeform_tags", "dict(str, str)", "freeformTags"],
           ["defined_tags", "dict(str, dict(str, object))", "definedTags"],
           ["system_tags", "dict(str, dict(str, object))", "systemTags"],
           ["lifecycle_state", "str", "lifecycleState"]
-        ]
+        ],
+        "enums": {
+          "report_type": ["COST_ANALYSIS", "INVOICE_RECONCILIATION"],
+          "output_file_format": ["CSV", "PDF", "PARQUET"],
+          "lifecycle_state": ["ACTIVE", "INACTIVE"]
+        }
       },
       "ScheduledRun": {
         "attributes": [
@@ -9212,7 +9475,8 @@
           ["time_created", "datetime", "timeCreated"],
           ["time_finished", "datetime", "timeFinished"],
           ["lifecycle_state", "str", "lifecycleState"],
-          ["lifecycle_details", "str", "lifecycleDetails"]
+          ["lifecycle_details", "str", "lifecycleDetails"],
+          ["report_metadata", "list[ReportGenerationSummary]", "reportMetadata"]
         ],
         "enums": {
           "lifecycle_state": ["FAILED", "SUCCEEDED"]
@@ -9228,8 +9492,12 @@
           ["time_created", "datetime", "timeCreated"],
           ["time_finished", "datetime", "timeFinished"],
           ["lifecycle_state", "str", "lifecycleState"],
-          ["lifecycle_details", "str", "lifecycleDetails"]
-        ]
+          ["lifecycle_details", "str", "lifecycleDetails"],
+          ["report_metadata", "list[ReportGenerationSummary]", "reportMetadata"]
+        ],
+        "enums": {
+          "lifecycle_state": ["FAILED", "SUCCEEDED"]
+        }
       },
       "StaticDateRange": {
         "attributes": [
@@ -9283,7 +9551,10 @@
           ["emission_type", "str", "emissionType"],
           ["subscription_id", "str", "subscriptionId"],
           ["tags", "list[Tag]", "tags"]
-        ]
+        ],
+        "enums": {
+          "emission_type": ["MARKET_BASED", "LOCATION_BASED"]
+        }
       },
       "UsageCarbonEmissionsQuery": {
         "attributes": [
@@ -9335,6 +9606,9 @@
           ["date_range_name", "str", "dateRangeName"]
         ],
         "enums": {
+          "emission_calculation_method": ["SPEND_BASED", "POWER_BASED"],
+          "emission_type": ["MARKET_BASED", "LOCATION_BASED"],
+          "granularity": ["DAILY", "MONTHLY"],
           "date_range_name": [
             "LAST_TWO_MONTHS",
             "LAST_THREE_MONTHS",
@@ -9346,6 +9620,7 @@
       },
       "UsageSummary": {
         "attributes": [
+          ["invoice_id", "str", "invoiceId"],
           ["tenant_id", "str", "tenantId"],
           ["tenant_name", "str", "tenantName"],
           ["compartment_id", "str", "compartmentId"],

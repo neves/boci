@@ -247,7 +247,6 @@ export async function runOsObjectSync(
             accept: "application/json",
             "content-type": contentType ?? "application/octet-stream",
             expect: "100-continue",
-            "opc-client-retries": "true",
             ...sseHeaders,
           };
           if (ifMatch !== undefined) putHeaders["if-match"] = ifMatch;
@@ -276,6 +275,7 @@ export async function runOsObjectSync(
             headers: putHeaders,
             body: fileBytes,
             enforceContentHeaders: false,
+            noRetry: true,
           });
           if (!putRes.response.ok) {
             throw new Error(

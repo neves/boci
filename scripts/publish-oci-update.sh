@@ -125,5 +125,6 @@ if [[ $actual != "$BASE" ]]; then
   exit 1
 fi
 stack_prs
-comment_once "<!-- boci-oci-review:$BASE -->" \
-  "$(printf '@coderabbitai review\n\n<!-- boci-oci-review:%s -->' "$BASE")"
+review_key="$BASE${RETRY:+:$RETRY}"
+comment_once "<!-- boci-oci-review:$review_key -->" \
+  "$(printf '@coderabbitai review\n\n<!-- boci-oci-review:%s -->' "$review_key")"

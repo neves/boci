@@ -3,6 +3,7 @@ name: Update Oracle OCI CLI reference
 on:
   schedule:
     - cron: "17 9 * * *"
+    - cron: "12 * * * *"
   workflow_dispatch:
   pull_request_review:
     types: [submitted]
@@ -11,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: oci-reference-update
+  group: oci-reference-stack
   queue: max
 
 jobs:
@@ -37,6 +38,7 @@ jobs:
       data_pr: ${{ steps.plan.outputs.data_pr }}
       pr: ${{ steps.plan.outputs.pr }}
       review: ${{ steps.plan.outputs.review }}
+      retry: ${{ steps.plan.outputs.retry }}
       base: ${{ steps.plan.outputs.base }}
       payload: ${{ steps.plan.outputs.payload }}
       configured: ${{ steps.credentials.outputs.configured }}
@@ -52,6 +54,7 @@ jobs:
         run: bun scripts/oci-update.ts
         env:
           GH_TOKEN: ${{ github.token }}
+          RETRY_ONLY: ${{ github.event.schedule == '12 * * * *' }}
           REVIEW_BRANCH: ${{ github.event.pull_request.head.ref }}
           REVIEW_PR: ${{ github.event.pull_request.number }}
           REVIEW_SHA: ${{ github.event.review.commit_id }}
@@ -226,6 +229,7 @@ jobs:
       DATA_PR: ${{ needs.detect.outputs.data_pr }}
       PR: ${{ needs.detect.outputs.pr }}
       REVIEW_ID: ${{ needs.detect.outputs.review }}
+      RETRY: ${{ needs.detect.outputs.retry }}
       BASE: ${{ needs.detect.outputs.base }}
     steps:
       - uses: actions/checkout@v7

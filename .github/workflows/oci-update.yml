@@ -25,6 +25,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       branch: ${{ steps.plan.outputs.branch }}
       issue: ${{ steps.plan.outputs.issue }}
+      data_pr: ${{ steps.plan.outputs.data_pr }}
       pr: ${{ steps.plan.outputs.pr }}
       base: ${{ steps.plan.outputs.base }}
       payload: ${{ steps.plan.outputs.payload }}
@@ -176,13 +177,16 @@ jobs:
         run: bash scripts/oci-repair.sh repair
       - name: Export verified patch
         env:
+          UPDATE_MODE: ${{ needs.detect.outputs.mode }}
           GITHUB_BASE_SHA: ${{ needs.detect.outputs.base }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_BASE_SHA"
           git diff --exit-code --quiet
-          bun scripts/oci-coverage.ts >> "$GITHUB_STEP_SUMMARY"
-          bun fmt README.md AGENTS.md
-          git add -- README.md AGENTS.md
+          if [[ "$UPDATE_MODE" == prepare ]]; then
+            bun scripts/oci-coverage.ts >> "$GITHUB_STEP_SUMMARY"
+            bun fmt README.md AGENTS.md
+            git add -- README.md AGENTS.md
+          fi
           git diff --cached --binary HEAD > "$RUNNER_TEMP/oci-update.patch"
       - uses: actions/upload-artifact@v6
         with:
@@ -195,7 +199,7 @@ jobs:
     needs: [detect, edit]
     if: |
       !cancelled() && needs.detect.outputs.configured == 'true' &&
-      (contains(fromJSON('["request","request-fix","limit"]'), needs.detect.outputs.mode) ||
+      (contains(fromJSON('["resume","request","request-fix","limit"]'), needs.detect.outputs.mode) ||
        needs.edit.result == 'success')
     runs-on: ubuntu-latest
     env:
@@ -204,6 +208,7 @@ jobs:
       OCI_VERSION: ${{ needs.detect.outputs.version }}
       BRANCH: ${{ needs.detect.outputs.branch }}
       ISSUE: ${{ needs.detect.outputs.issue }}
+      DATA_PR: ${{ needs.detect.outputs.data_pr }}
       PR: ${{ needs.detect.outputs.pr }}
       BASE: ${{ needs.detect.outputs.base }}
     steps:
@@ -215,7 +220,7 @@ jobs:
         with:
           name: oci-update-patch
           path: ${{ runner.temp }}
-      - name: Update the PR and request CodeRabbit review
+      - name: Publish the stack and request review on the code PR
         run: |
           cp scripts/publish-oci-update.sh "$RUNNER_TEMP/publish-oci-update.sh"
           git fetch --no-tags origin "$BASE"

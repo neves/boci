@@ -34,6 +34,9 @@ type Release = { tag_name: string; html_url: string };
 type Issue = { number: number; title: string; state: string; body: string };
 type Pull = {
   number: number;
+  state: string;
+  body: string | null;
+  base: { ref: string };
   head: { sha: string; repo: { full_name: string } };
 };
 type Review = {
@@ -110,25 +113,52 @@ if (!issue) {
 }
 if (!issue || issue.state !== "open") process.exit(0);
 
-const branch = `automation/oci-cli-${version}`;
+const dataBranch = `automation/oci-cli-${version}`;
+const branch = `${dataBranch}-code`;
 const owner = repository.split("/")[0];
-const [pr] = await api<Pull[]>(
-  `repos/${repository}/pulls?state=open&base=main&head=${encodeURIComponent(`${owner}:${branch}`)}`,
+async function latestPull(head: string) {
+  const [pull] = await api<Pull[]>(
+    `repos/${repository}/pulls?state=all&head=${encodeURIComponent(`${owner}:${head}`)}&sort=created&direction=desc&per_page=1`,
+  );
+  if (pull && pull.head.repo.full_name !== repository)
+    throw new Error("The update branch must belong to this repository.");
+  return pull;
+}
+
+const [data, pr] = await Promise.all([
+  latestPull(dataBranch),
+  latestPull(branch),
+]);
+if (
+  (data && (data.state !== "open" || data.base.ref !== "main")) ||
+  (pr && (!data || pr.state !== "open" || pr.base.ref !== dataBranch))
+) {
+  console.log(
+    "The upgrade stack was closed or retargeted. Leaving it unchanged.",
+  );
+  process.exit(0);
+}
+const pending = data?.body?.match(
+  /^<!-- boci-oci-stack:([a-f0-9]{40}):([a-f0-9]{40}) -->$/m,
 );
+if (data && !pr && pending?.[1] !== data.head.sha) {
+  console.log(
+    "No matching pending code branch. Leaving the existing PR unchanged.",
+  );
+  process.exit(0);
+}
 const target = {
   version,
   branch,
   issue: issue.number,
+  dataPr: data?.number ?? 0,
   pr: pr?.number ?? 0,
-  base: pr?.head.sha ?? process.env.GITHUB_SHA,
+  base: pr?.head.sha ?? pending?.[2] ?? process.env.GITHUB_SHA,
 };
 let findings: { location: string; body: string }[] = [];
-let mode = "prepare";
+let mode = data ? "resume" : "prepare";
 
 if (pr) {
-  if (pr.head.repo.full_name !== repository) {
-    throw new Error("The update branch must belong to this repository.");
-  }
   const comments = await pages<{
     body: string;
     author_association: string;
@@ -226,7 +256,7 @@ if (payload.length > 90_000)
   throw new Error("Review exceeds the automatic repair limit.");
 await appendFile(
   output,
-  `mode=${mode}\nversion=${version}\nbranch=${branch}\nissue=${target.issue}\npr=${target.pr}\nbase=${target.base}\npayload=${payload}\n`,
+  `mode=${mode}\nversion=${version}\nbranch=${branch}\ndata_pr=${target.dataPr}\nissue=${target.issue}\npr=${target.pr}\nbase=${target.base}\npayload=${payload}\n`,
 );
 console.log(
   `OCI CLI ${version}: ${mode} (issue #${target.issue}${pr ? `, PR #${pr.number}` : ""}).`,

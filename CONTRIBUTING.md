@@ -68,7 +68,12 @@ Each run measures the AOT executable against OCI CLI 3.98.0 using local endpoint
 
 ## OCI CLI update automation
 
-[Update Oracle OCI CLI reference](.github/workflows/oci-update.yml) checks the Oracle release and PyPI daily. Run it manually from `main` to check now or process a pending CodeRabbit review. It opens one tracking issue per version and uses a draft PR on `automation/oci-cli-<version>`.
+[Update Oracle OCI CLI reference](.github/workflows/oci-update.yml) checks the Oracle release and PyPI daily. Run it manually from `main` to check now or process a pending CodeRabbit review. It opens one tracking issue per version and publishes two draft PRs as a GitHub stack.
+
+1. `automation/oci-cli-<version>` targets `main` with reference data, fixtures, configuration and docs. This PR closes the tracking issue when merged into `main`.
+2. `automation/oci-cli-<version>-code` targets the first branch with the TypeScript and Python changes, including test and extractor updates. Its complete tree matches the verified upgrade.
+
+**Merge the code PR into the data branch first.** The data branch alone can fail CI because the new fixtures depend on the code changes. Wait for combined CI to pass before merging the data PR into `main`. The workflow leaves closed or retargeted PRs alone.
 
 Install [CodeRabbit](https://github.com/apps/coderabbitai) and configure these repository Actions settings.
 
@@ -85,4 +90,4 @@ Configure [CLIProxyAPI](https://help.router-for.me/agent-client/codex) on a trus
 
 Generation updates the reference pins, spec, endpoint fixtures, parity cases and offline goldens. The prepared artifact survives editing failures. The first full verification and lint run needs no proxy. On failure or a pending review, Codex gets grouped diagnostics and focused test commands in a disposable checkout. Only implementation TypeScript edits can return to the verification checkout. A failed check feeds the next attempt. Exhausting the budget blocks publication. Check the edit log and rerun failed jobs after resolving configuration errors.
 
-The publish job alone receives the GitHub write token. It requests CodeRabbit review for each PR head and checks for a response on the next run. Set `OCI_CODERABBIT_FIX=true` to request CodeRabbit fixes first, which may use Coding Agent credits. Only current-commit reviews qualify, with up to three correction commits. Maintainers merge and release.
+The publish job alone receives the GitHub write token. It explicitly requests CodeRabbit review on the code PR for each new head, checks for a response on the next run, and pushes corrections to the code branch only. Rerunning publication reuses matching branches and drafts. Set `OCI_CODERABBIT_FIX=true` to request CodeRabbit fixes first, which may use Coding Agent credits. Only current-commit reviews qualify, with up to three correction commits. Maintainers merge and release.

@@ -66,6 +66,8 @@ describe("GitHub Actions workflows", () => {
     expect(generate?.needs).toBe("detect");
     expect(edit?.needs).toEqual(["detect", "generate"]);
     expect(publish?.needs).toEqual(["detect", "edit"]);
+    expect(publish?.env?.DATA_PR).toContain("needs.detect.outputs.data_pr");
+    expect(publish?.if).toContain('"resume"');
     expect(generate?.["timeout-minutes"]).toBe(45);
     expect(edit?.["timeout-minutes"]).toBe(90);
 
@@ -100,6 +102,19 @@ describe("GitHub Actions workflows", () => {
     expect(edit?.env?.GH_TOKEN).toBeUndefined();
     expect(publish?.env?.GH_TOKEN).toContain("secrets.OCI_UPDATE_TOKEN");
   });
+
+  test.skipIf(process.platform !== "linux")(
+    "OCI updates publish a resumable stack and repair only the code PR",
+    () => {
+      const run = Bun.spawnSync(["bash", "test/unit/oci-stack.sh"], {
+        cwd: join(import.meta.dir, "../.."),
+      });
+      expect(run.exitCode, run.stdout.toString() + run.stderr.toString()).toBe(
+        0,
+      );
+    },
+    30000,
+  );
 
   test("ci.yml triggers on push to main and pull_request", () => {
     const ci = parseWorkflow("ci.yml");

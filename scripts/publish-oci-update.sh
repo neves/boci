@@ -44,24 +44,25 @@ stack_prs() {
   fi
 }
 
+if [[ $MODE == repair ]]; then
+  [[ $REVIEW_ID =~ ^[1-9][0-9]*$ && $BASE =~ ^[a-f0-9]{40}$ ]]
+  head=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state,headRefName,baseRefName,headRefOid \
+    --jq '[.state,.headRefName,.baseRefName,.headRefOid] | join(" ")')
+  latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
+    --jq ".[] | select(.user.login == \"coderabbitai[bot]\" and .commit_id == \"$BASE\" and (.state == \"COMMENTED\" or .state == \"CHANGES_REQUESTED\" or .state == \"APPROVED\")) | .id" | tail -1)
+  if [[ $head != "OPEN $BRANCH $data_branch $BASE" || $latest != "$REVIEW_ID" ]]; then
+    echo 'The PR or its review changed during verification. Discarding stale edits.'
+    exit 0
+  fi
+fi
+
 case "$MODE" in
-  request-fix)
-    test "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)" = "$BASE"
-    comment_once "<!-- boci-oci-fix:$BASE -->" \
-      "$(printf '@coderabbitai fix comments\n\n<!-- boci-oci-fix:%s -->' "$BASE")"
-    exit
-    ;;
-  limit)
-    comment_once "<!-- boci-oci-review-limit:$BASE -->" \
-      "$(printf 'Automatic corrections reached the three-round limit. Maintainer review is needed.\n\n<!-- boci-oci-review-limit:%s -->' "$BASE")"
-    exit
-    ;;
   prepare|repair)
     patch="$RUNNER_TEMP/oci-update.patch"
     if [[ ! -s $patch ]]; then
       if [[ $MODE == repair ]]; then
-        comment_once "<!-- boci-oci-review-no-change:$BASE -->" \
-          "$(printf 'No automatic correction was made. Maintainer review is needed.\n\n<!-- boci-oci-review-no-change:%s -->' "$BASE")"
+        comment_once "<!-- boci-oci-review-no-change:$BASE:$REVIEW_ID -->" \
+          "$(printf 'No verified correction was produced. The review remains open.\n\n<!-- boci-oci-review-no-change:%s:%s -->' "$BASE" "$REVIEW_ID")"
         exit
       fi
       exit 1

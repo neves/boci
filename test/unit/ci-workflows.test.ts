@@ -39,6 +39,7 @@ type Workflow = {
     };
     pull_request?: { paths?: string[]; "paths-ignore"?: string[] };
     workflow_dispatch?: unknown;
+    pull_request_review?: { types: string[] };
   };
   jobs?: Record<string, WorkflowJob>;
 };
@@ -101,6 +102,33 @@ describe("GitHub Actions workflows", () => {
     expect(generate?.env?.GH_TOKEN).toBeUndefined();
     expect(edit?.env?.GH_TOKEN).toBeUndefined();
     expect(publish?.env?.GH_TOKEN).toContain("secrets.OCI_UPDATE_TOKEN");
+  });
+
+  test("CodeRabbit submissions only repair the current same-repo OCI code PR", () => {
+    const workflow = parseWorkflow("oci-update.yml");
+    expect(workflow.on?.pull_request_review?.types).toEqual(["submitted"]);
+    const gate = workflow.jobs?.detect?.if;
+    expect(gate).toContain(
+      "github.event.review.user.login == 'coderabbitai[bot]'",
+    );
+    expect(gate).toContain("head.repo.full_name == github.repository");
+    expect(gate).toContain(
+      "format('{0}-code', github.event.pull_request.base.ref)",
+    );
+    expect(gate).toContain(
+      "review.commit_id == github.event.pull_request.head.sha",
+    );
+    expect(workflow.jobs?.publish?.env?.REVIEW_ID).toContain(
+      "needs.detect.outputs.review",
+    );
+    const config = Bun.YAML.parse(
+      readFileSync(join(WORKFLOWS_DIR, "../../.coderabbit.yaml"), "utf8"),
+    );
+    expect(config).toMatchObject({
+      reviews: {
+        auto_approvals: { enabled: true, approve_on_skipped_review: false },
+      },
+    });
   });
 
   test.skipIf(process.platform !== "linux")(

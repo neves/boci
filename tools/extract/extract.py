@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["oci-cli==3.99.0"]
+# dependencies = ["oci-cli==3.98.0"]
 # ///
 """Extract the Reference CLI command surface into spec/.
 

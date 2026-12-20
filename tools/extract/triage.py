@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["oci-cli==3.99.0"]
+# dependencies = ["oci-cli==3.98.0"]
 # ///
 """Explain why Leaf commands are still missing (scripts/triage.ts, `bun run triage`).
 

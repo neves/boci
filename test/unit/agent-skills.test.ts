@@ -14,8 +14,8 @@ describe("agent guide and on-demand skills", () => {
     const agents = await read("AGENTS.md");
     expect(new TextEncoder().encode(agents).length).toBeLessThan(6_500);
     for (const required of [
-      "oci-cli==3.99.0",
-      "uv tool install --python 3.12 oci-cli==3.99.0",
+      "oci-cli==3.98.0",
+      "uv tool install --python 3.12 oci-cli==3.98.0",
       "GLOSSARY.md",
       "docs/adr/",
       "No runtime dependencies except a JMESPath library",

@@ -10,7 +10,7 @@ import { RESULTS_FILE } from "../test/harness/cases.ts";
 import { planVerification } from "./verify-lib.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const MAX_LINES = 150;
+const MAX_LINES = process.env.BOCI_VERIFY_VERBOSE === "1" ? Infinity : 150;
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),

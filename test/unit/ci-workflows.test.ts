@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const WORKFLOWS_DIR = join(import.meta.dir, "../../.github/workflows");
@@ -67,7 +67,7 @@ describe("GitHub Actions workflows", () => {
     expect(edit?.needs).toEqual(["detect", "generate"]);
     expect(publish?.needs).toEqual(["detect", "edit"]);
     expect(generate?.["timeout-minutes"]).toBe(45);
-    expect(edit?.["timeout-minutes"]).toBe(45);
+    expect(edit?.["timeout-minutes"]).toBe(90);
 
     const artifact = (job: WorkflowJob | undefined, action: string) =>
       job?.steps?.find((step) => step.uses?.startsWith(`actions/${action}@`));
@@ -85,6 +85,17 @@ describe("GitHub Actions workflows", () => {
     expect(artifact(publish, "download-artifact")?.with?.name).toBe(
       "oci-update-patch",
     );
+    const generation = generate?.steps?.map((step) => step.run).join("\n");
+    expect(generation).toContain("tools/extract/endpoint_fixtures.py");
+    expect(generation).toContain(
+      "git add -A -- spec test/fixtures/endpoints.json",
+    );
+    const workflow = readFileSync(
+      join(WORKFLOWS_DIR, "oci-update.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain("secrets.OCI_CLIPROXY_TOKEN");
+    expect(workflow).not.toMatch(/FREEAI_API_KEY|OPENAI_API_KEY/);
     expect(generate?.env?.GH_TOKEN).toBeUndefined();
     expect(edit?.env?.GH_TOKEN).toBeUndefined();
     expect(publish?.env?.GH_TOKEN).toContain("secrets.OCI_UPDATE_TOKEN");

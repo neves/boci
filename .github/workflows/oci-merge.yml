@@ -1,0 +1,42 @@
+name: Merge verified OCI upgrades
+
+on:
+  workflow_run:
+    workflows: [CI, Agent guidance, npm and Bun installs, Update Oracle OCI CLI reference]
+    types: [completed]
+    branches: ["automation/oci-cli-*"]
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+concurrency:
+  group: oci-reference-stack
+  queue: max
+
+jobs:
+  merge:
+    if: |
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - name: Check approval and merge one verified layer per stack
+        run: bun scripts/oci-merge.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OCI_UPDATE_TOKEN: ${{ secrets.OCI_UPDATE_TOKEN }}

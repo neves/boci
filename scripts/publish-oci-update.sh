@@ -99,7 +99,7 @@ case "$MODE" in
            $(git rev-parse "$BASE^") == "$data_sha" ]]
       fi
       DATA_PR=$(draft "$data_branch" main "$data_sha" "[1/2] Refresh OCI CLI $OCI_VERSION reference data and docs" \
-        "$(printf 'The generated data, configuration and docs need the code PR on `%s`. Merge that PR into this branch first, then wait for combined CI before merging into main. Base checks alone may fail.\n\nCloses #%s\n\n<!-- boci-oci-stack:%s:%s -->' "$BRANCH" "$ISSUE" "$data_sha" "$BASE")")
+        "$(printf 'The generated data, configuration and docs need the code PR on `%s`. Automation merges that PR here after CodeRabbit approval and passing checks, then waits for combined CI before merging into main. Base checks alone may fail.\n\nCloses #%s\n\n<!-- boci-oci-stack:%s:%s -->' "$BRANCH" "$ISSUE" "$data_sha" "$BASE")")
     else
       BASE=$(git commit-tree "$verified" -p "$BASE" -m "Apply CodeRabbit findings for OCI $OCI_VERSION")
       git push origin "$BASE:refs/heads/$BRANCH"
@@ -110,7 +110,7 @@ esac
 if [[ $MODE == prepare || $MODE == resume ]]; then
   test "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$BASE"
   PR=$(draft "$BRANCH" "$data_branch" "$BASE" "[2/2] Update boci for OCI CLI $OCI_VERSION" \
-    "Review the TypeScript and Python changes here. Full offline verification and lint passed on the combined tree. Merge this PR into #$DATA_PR before merging #$DATA_PR into main. Tracks #$ISSUE.")
+    "Review the TypeScript and Python changes here. Full offline verification and lint passed on the combined tree. Automation merges this PR into #$DATA_PR once CodeRabbit approves this commit and all checks pass. It then waits for fresh checks on #$DATA_PR before merging into main. Tracks #$ISSUE.")
 fi
 
 # GitHub can return the previous PR head briefly after accepting a push.

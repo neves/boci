@@ -6,6 +6,7 @@ export type TypedParam = ParamSpec & {
   type: string;
   typeClass: string;
   required?: boolean;
+  hidden?: boolean;
   default?: unknown;
   choices?: string[];
   caseSensitive?: boolean;

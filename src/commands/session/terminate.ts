@@ -19,6 +19,10 @@ import {
   parseConfig,
 } from "../../lib/configparser.ts";
 import { Exit, type Env } from "../../lib/io.ts";
+import {
+  resolveContainedSessionDir,
+  validateSessionProfileName,
+} from "./profile.ts";
 
 function configProvidedByEnv(env: Env, auth: string | null, region: unknown) {
   if (env.OCI_CLI_USER === undefined || env.OCI_CLI_TENANCY === undefined)
@@ -43,6 +47,8 @@ export async function runSessionTerminate({
     io.err(`${message}\n`);
     throw new Exit(1);
   };
+
+  validateSessionProfileName(io, profile);
 
   const region = rootValues.region || env.OCI_CLI_REGION;
   let config: Config = {};
@@ -81,12 +87,19 @@ export async function runSessionTerminate({
       fail("ERROR: Cannot terminate DEFAULT profile");
     if (!parsed.sections.has(profile)) fail("ERROR: Profile does not exist");
 
+    const sessionsRoot = resolve(cwd, expandUser("~/.oci/sessions", env));
+    const session = resolveContainedSessionDir(sessionsRoot, profile);
+    if (!session) {
+      fail(
+        `ERROR: Invalid profile name '${profile}': Session directory must be contained within '${sessionsRoot}'`,
+      );
+    }
+
     // ConfigParser(default_section="") preserves DEFAULT in its original position.
     const updated = parseConfig(text, path, "");
     updated.sections.delete(profile);
     await Bun.write(file, formatParsedConfig(updated, ""));
 
-    const session = resolve(cwd, expandUser("~/.oci/sessions", env), profile);
     const entry = await lstat(session).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return undefined;
       throw error;

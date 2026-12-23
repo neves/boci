@@ -119,13 +119,13 @@ jobs:
       - name: Download SHA256SUMS
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
-            "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update flake.nix and AUR manifests
         run: |
           bun scripts/update-package-managers.ts \
-            --version "${{ github.ref_name }}" \
+            --version "${GITHUB_REF_NAME}" \
             --sums SHA256SUMS \
             --flake flake.nix \
             --aur-dir aur
@@ -136,7 +136,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add flake.nix aur/PKGBUILD aur/.SRCINFO
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): update flake.nix and AUR for ${{ github.ref_name }}"
+            git commit -m "chore(release): update flake.nix and AUR for ${GITHUB_REF_NAME}"
             git push origin main
           fi
 
@@ -172,13 +172,13 @@ jobs:
       - name: Download SHA256SUMS
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
-            "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update Homebrew formula
         run: |
           bun boci/scripts/update-package-managers.ts \
-            --version "${{ github.ref_name }}" \
+            --version "${GITHUB_REF_NAME}" \
             --sums SHA256SUMS \
             --homebrew-out tap/Formula/boci.rb
 
@@ -189,7 +189,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/boci.rb
           if ! git diff --cached --quiet; then
-            git commit -m "boci ${{ github.ref_name }}"
+            git commit -m "boci ${GITHUB_REF_NAME}"
             git push
           fi
 
@@ -225,7 +225,7 @@ jobs:
       - name: Download SHA256SUMS
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
-            "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update Scoop manifest
@@ -236,7 +236,7 @@ jobs:
             SCOOP_OUT="scoop-bucket/bucket/boci.json"
           fi
           bun boci/scripts/update-package-managers.ts \
-            --version "${{ github.ref_name }}" \
+            --version "${GITHUB_REF_NAME}" \
             --sums SHA256SUMS \
             --scoop-out "${SCOOP_OUT}"
 
@@ -247,7 +247,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "boci: update to ${{ github.ref_name }}"
+            git commit -m "boci: update to ${GITHUB_REF_NAME}"
             git push
           fi
 
@@ -277,7 +277,7 @@ jobs:
       - name: Download SHA256SUMS
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
-            "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update and push AUR package
@@ -292,7 +292,7 @@ jobs:
           git clone ssh://aur@aur.archlinux.org/boci-bin.git aur-repo
           cp boci/aur/PKGBUILD boci/aur/.SRCINFO aur-repo/
           bun boci/scripts/update-package-managers.ts \
-            --version "${{ github.ref_name }}" \
+            --version "${GITHUB_REF_NAME}" \
             --sums SHA256SUMS \
             --aur-dir aur-repo
           cd aur-repo
@@ -300,6 +300,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PKGBUILD .SRCINFO
           if ! git diff --cached --quiet; then
-            git commit -m "Update boci-bin to ${{ github.ref_name }}"
+            git commit -m "Update boci-bin to ${GITHUB_REF_NAME}"
             git push
           fi

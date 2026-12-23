@@ -44,7 +44,10 @@ async function catchExit(fn: () => Promise<never>): Promise<number> {
 }
 
 async function withStubbedFetch<T>(
-  stub: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
+  stub: (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => Promise<Response>,
   fn: () => Promise<T>,
 ): Promise<T> {
   const original = globalThis.fetch;

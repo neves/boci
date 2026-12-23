@@ -85,10 +85,13 @@ describe("boci info offline output", () => {
   test("runs completely offline and prints text identity fields via CLI", async () => {
     const originalFetch = globalThis.fetch;
     let fetchCalled = false;
-    globalThis.fetch = (async () => {
-      fetchCalled = true;
-      return new Response("unexpected", { status: 500 });
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        fetchCalled = true;
+        return new Response("unexpected", { status: 500 });
+      },
+      { preconnect: originalFetch.preconnect },
+    );
 
     try {
       const cap = captureInvocation(["info"]);

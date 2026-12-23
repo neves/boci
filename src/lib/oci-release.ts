@@ -114,7 +114,7 @@ export async function fetchLatestOciVersion(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    throw new Error(formatFetchError(err, timeoutMs));
+    throw new Error(formatFetchError(err, timeoutMs), { cause: err });
   }
 
   if (!res.ok) {
@@ -127,6 +127,7 @@ export async function fetchLatestOciVersion(
   } catch (err) {
     throw new Error(
       `invalid JSON response (${err instanceof Error ? err.message : String(err)})`,
+      { cause: err },
     );
   }
 
@@ -161,7 +162,7 @@ export async function fetchOciChangelog(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    throw new Error(formatFetchError(err, timeoutMs));
+    throw new Error(formatFetchError(err, timeoutMs), { cause: err });
   }
 
   if (!res.ok) {
@@ -203,9 +204,7 @@ export async function runReleaseInfo(
       currentVersion,
     );
     if (sectionsFound === 0) {
-      io.err(
-        "Failed to parse OCI CLI changelog: no release sections found.\n",
-      );
+      io.err("Failed to parse OCI CLI changelog: no release sections found.\n");
       throw new Exit(1);
     }
     if (newerText) {

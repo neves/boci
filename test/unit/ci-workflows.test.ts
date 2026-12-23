@@ -13,9 +13,12 @@ type WorkflowStep = {
   "continue-on-error"?: boolean | string;
 };
 
+type WorkflowPermissions = Record<string, string> | string;
+
 type WorkflowJob = {
   needs?: string | string[];
   env?: Record<string, string>;
+  permissions?: WorkflowPermissions;
   "timeout-minutes"?: number;
   "runs-on"?: string;
   if?: string;
@@ -30,6 +33,7 @@ type WorkflowJob = {
 
 type Workflow = {
   name?: string;
+  permissions?: WorkflowPermissions;
   on?: {
     push?: {
       branches?: string[];
@@ -43,6 +47,33 @@ type Workflow = {
   };
   jobs?: Record<string, WorkflowJob>;
 };
+
+const ALLOWED_JOB_WRITE_PERMISSIONS: Record<
+  string,
+  Record<string, string[]>
+> = {
+  "oci-update.yml": {
+    detect: ["issues"],
+  },
+  "pages.yml": {
+    "deploy-github-pages": ["id-token", "pages"],
+  },
+  "release.yml": {
+    "build-and-release": ["attestations", "contents", "id-token"],
+    "publish-npm": ["id-token"],
+    "update-repo-manifests": ["contents"],
+  },
+};
+
+function isPermissionMap(
+  permissions: unknown,
+): permissions is Record<string, string> {
+  return (
+    typeof permissions === "object" &&
+    permissions !== null &&
+    !Array.isArray(permissions)
+  );
+}
 
 const MINIMUM_ACTION_MAJOR: Record<string, number> = {
   "actions/checkout": 5,
@@ -307,5 +338,75 @@ describe("GitHub Actions workflows", () => {
         }
       }
     }
+  });
+
+  test("all workflows default to read-only or empty permissions and restrict job-level write scopes", () => {
+    const files = readdirSync(WORKFLOWS_DIR)
+      .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+      .sort();
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const wf = parseWorkflow(file);
+      expect(
+        isPermissionMap(wf.permissions),
+        `${file}: must declare an explicit top-level permissions object`,
+      ).toBe(true);
+      if (!isPermissionMap(wf.permissions)) continue;
+
+      for (const [scope, level] of Object.entries(wf.permissions)) {
+        expect(
+          level,
+          `${file}: top-level permissions.${scope} must be read-only`,
+        ).toBe("read");
+      }
+
+      for (const [jobName, job] of Object.entries(wf.jobs ?? {})) {
+        if (job.permissions === undefined) continue;
+        expect(
+          isPermissionMap(job.permissions),
+          `${file} (${jobName}): job-level permissions must be an object`,
+        ).toBe(true);
+        if (!isPermissionMap(job.permissions)) continue;
+
+        const writeScopes = Object.entries(job.permissions)
+          .filter(([, level]) => level === "write")
+          .map(([scope]) => scope)
+          .sort();
+        const allowedWriteScopes = [
+          ...(ALLOWED_JOB_WRITE_PERMISSIONS[file]?.[jobName] ?? []),
+        ].sort();
+        expect(
+          writeScopes,
+          `${file} (${jobName}): job-level write permissions must be explicitly allowlisted`,
+        ).toEqual(allowedWriteScopes);
+      }
+    }
+
+    const release = parseWorkflow("release.yml");
+    expect(release.permissions).toEqual({ contents: "read" });
+    expect(release.jobs?.["build-binaries"]?.permissions).toBeUndefined();
+    expect(release.jobs?.["update-repo-manifests"]?.permissions).toEqual({
+      contents: "write",
+    });
+
+    expect(parseWorkflow("build-binaries.yml").permissions).toEqual({
+      contents: "read",
+    });
+
+    const pages = parseWorkflow("pages.yml");
+    expect(pages.permissions).toEqual({ contents: "read" });
+    expect(pages.jobs?.["deploy-github-pages"]?.permissions).toEqual({
+      contents: "read",
+      pages: "write",
+      "id-token": "write",
+    });
+    expect(
+      pages.jobs?.["deploy-cloudflare-pages"]?.permissions,
+    ).toBeUndefined();
+
+    expect(parseWorkflow("ci.yml").permissions).toEqual({ contents: "read" });
+    expect(parseWorkflow("test-installs.yml").permissions).toEqual({});
+    expect(parseWorkflow("test-windows.yml").permissions).toEqual({});
   });
 });

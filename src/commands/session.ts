@@ -42,7 +42,10 @@ import { formatServiceError } from "../core/output.ts";
 import type { Rc } from "../core/rc.ts";
 import { readConfigFile } from "../utils/configFile.ts";
 import { normalizePosixPath } from "../utils/posixPath.ts";
-import { validateSessionProfileName } from "./session/profile.ts";
+import {
+  SESSION_PROFILE_NAME_PATTERN,
+  validateSessionProfileName,
+} from "./session/profile.ts";
 import {
   DEFAULT_KEY_NAME,
   DEFAULT_PROFILE_NAME,

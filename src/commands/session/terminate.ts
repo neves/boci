@@ -43,7 +43,7 @@ export async function runSessionTerminate({
 }: CustomCommandContext) {
   const { env, cwd } = io;
   const { configFile, profile, auth } = settings;
-  const fail = (message: string): never => {
+  const fail: (message: string) => never = (message) => {
     io.err(`${message}\n`);
     throw new Exit(1);
   };

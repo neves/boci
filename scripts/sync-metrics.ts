@@ -23,9 +23,9 @@ export async function runSyncMetrics(options: {
 }): Promise<SyncRunResult> {
   const { root, check } = options;
 
-  const packageJson = (await Bun.file(
-    join(root, "package.json"),
-  ).json()) as { version: string };
+  const packageJson = (await Bun.file(join(root, "package.json")).json()) as {
+    version: string;
+  };
   const versionTs = await Bun.file(join(root, "src/core/version.ts")).text();
   const specIndex = (await Bun.file(
     join(root, "spec/index.json"),

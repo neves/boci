@@ -3,6 +3,7 @@
 **A fast, drop-in replacement for Oracle’s [OCI CLI](https://github.com/oracle/oci-cli).**
 
 <!-- sync:metrics:readme-intro:start -->
+
 Use your existing OCI profiles, commands, and scripts. The standalone binary starts in **37 ms** for `--version`, **45.6× faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.
 <!-- sync:metrics:readme-intro:end -->
 
@@ -118,6 +119,7 @@ export BOCI_FALLBACK=oci
 ## Compatibility
 
 <!-- sync:metrics:readme-compatibility:start -->
+
 The current source targets **OCI CLI 3.99.0**. Published packages may target an earlier version. boci reads `~/.oci/config`, `oci_cli_rc`, and `OCI_CLI_*` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.
 
 | Coverage                                 |                    Result |
@@ -127,6 +129,7 @@ The current source targets **OCI CLI 3.99.0**. Published packages may target an 
 | Generated commands                       |                     8,213 |
 | Hand-written commands                    |                     1,193 |
 | [Documented divergences](DIVERGENCES.md) | 17 accepted, 0 unresolved |
+
 <!-- sync:metrics:readme-compatibility:end -->
 
 See [development](#development) for commands to inspect coverage by service.
@@ -134,6 +137,7 @@ See [development](#development) for commands to inspect coverage by service.
 ## Benchmarks
 
 <!-- sync:metrics:readme-benchmarks:start -->
+
 These measurements use the stripped Linux x64 glibc binary built with Bun 1.5.0 AOT and runtime trimming. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.
 
 |                           |                  boci |                   oci |
@@ -177,9 +181,12 @@ For comparable baseline results, bring the dedicated `boci-benchmark` runner onl
 boci extracts command definitions from Oracle’s CLI at build time. At runtime, it signs requests and calls OCI APIs directly.
 
 <!-- sync:metrics:readme-how-it-works:start -->
+
 1. **Extract.** An extractor loads the pinned `oci` CLI and records every service, command, flag, default and HTTP operation as data. That's 9,406 commands across 175 services.
 2. **Execute.** One generic engine handles config, request signing, pagination, `--query` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's 8,213 generated commands and 1,193 hand-written ones.
+
 <!-- sync:metrics:readme-how-it-works:end -->
+
 3. **Verify.** The offline suite compares requests, output, errors, and exit codes against recorded behavior from Oracle’s CLI.
 
 Decisions are recorded in [`docs/adr/`](docs/adr/), and the vocabulary is in [`GLOSSARY.md`](GLOSSARY.md).
@@ -260,11 +267,13 @@ Bun compiles TypeScript into one self-contained executable that starts in millis
 ### What accounts for the binary size?
 
 <!-- sync:metrics:readme-faq-binary-size:start -->
+
 The Linux x64 glibc executable is about 59 MiB. Bun 1.5.0 compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all 9,406 commands in about 3.3 MiB. Every release target uses AOT and runtime trimming on a native runner. The workflow strips native symbols and runs each binary before publication.
 <!-- sync:metrics:readme-faq-binary-size:end -->
 
 ### Which OCI CLI version does boci match?
 
 <!-- sync:metrics:readme-faq-version:start -->
+
 boci 0.0.4 targets OCI CLI 3.99.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.99.0`. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 <!-- sync:metrics:readme-faq-version:end -->

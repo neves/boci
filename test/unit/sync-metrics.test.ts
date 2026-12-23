@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runSyncMetrics } from "../../scripts/sync-metrics.ts";
@@ -109,17 +115,32 @@ describe("sync-metrics", () => {
     const tmpDir = createTempSyncTree();
     try {
       const okRun = Bun.spawnSync(
-        ["bun", join(REPO_ROOT, "scripts/sync-metrics.ts"), "--check", "--root", tmpDir],
+        [
+          "bun",
+          join(REPO_ROOT, "scripts/sync-metrics.ts"),
+          "--check",
+          "--root",
+          tmpDir,
+        ],
         { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
       );
       expect(okRun.exitCode, okRun.stderr.toString()).toBe(0);
 
       const sitePath = join(tmpDir, "site/index.html");
       const originalSite = readFileSync(sitePath, "utf8");
-      writeFileSync(sitePath, originalSite.replace("45.6× faster", "10× faster"));
+      writeFileSync(
+        sitePath,
+        originalSite.replace("45.6× faster", "10× faster"),
+      );
 
       const siteDrift = Bun.spawnSync(
-        ["bun", join(REPO_ROOT, "scripts/sync-metrics.ts"), "--check", "--root", tmpDir],
+        [
+          "bun",
+          join(REPO_ROOT, "scripts/sync-metrics.ts"),
+          "--check",
+          "--root",
+          tmpDir,
+        ],
         { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
       );
       expect(siteDrift.exitCode).toBe(1);
@@ -136,10 +157,19 @@ describe("sync-metrics", () => {
 
       const readmePath = join(tmpDir, "README.md");
       const originalReadme = readFileSync(readmePath, "utf8");
-      writeFileSync(readmePath, originalReadme.replace("prints `3.99.0`", "prints `3.98.0`"));
+      writeFileSync(
+        readmePath,
+        originalReadme.replace("prints `3.99.0`", "prints `3.98.0`"),
+      );
 
       const readmeDrift = Bun.spawnSync(
-        ["bun", join(REPO_ROOT, "scripts/sync-metrics.ts"), "--check", "--root", tmpDir],
+        [
+          "bun",
+          join(REPO_ROOT, "scripts/sync-metrics.ts"),
+          "--check",
+          "--root",
+          tmpDir,
+        ],
         { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe" },
       );
       expect(readmeDrift.exitCode).toBe(1);

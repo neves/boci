@@ -144,7 +144,7 @@ export function parseReferenceVersion(versionTs: string): string {
   );
   if (!match?.[1]) {
     throw new Error(
-      "Could not find `export const REFERENCE_VERSION = \"...\"` in src/core/version.ts",
+      'Could not find `export const REFERENCE_VERSION = "..."` in src/core/version.ts',
     );
   }
   return match[1];
@@ -422,10 +422,7 @@ function targetVsBenchNote(metrics: CanonicalMetrics): string {
 }
 
 /** Render all marked blocks inside `site/index.html`. */
-export function syncSiteHtml(
-  html: string,
-  metrics: CanonicalMetrics,
-): string {
+export function syncSiteHtml(html: string, metrics: CanonicalMetrics): string {
   const totalCmds = formatInt(metrics.totalCommands);
   const genCmds = formatInt(metrics.generatedCommands);
   const customCmds = formatInt(metrics.customCommands);
@@ -437,16 +434,17 @@ export function syncSiteHtml(
       are implemented and parity-tested against oci-cli ${metrics.referenceVersion} on Linux, macOS,
       and Windows.
       <a href="#progress">See progress →</a>
-    `;
+      `;
 
-  const heroPillBlock = `<span class="dot"></span>100% parity · targets oci-cli ${metrics.referenceVersion}`;
+  const heroPillBlock = `<span class="dot"></span>100%
+          parity · targets oci-cli ${metrics.referenceVersion}`;
 
   const heroSubBlock = `
           boci is a drop-in replacement for Oracle's <code>oci</code> CLI, built
           on Bun. The standalone binary starts <strong>${metrics.startupSpeedup} faster</strong>
           in our benchmarks. Install a binary directly or use npm or Bun with
           boci-cli ${metrics.bociVersion} or newer.
-        `;
+          `;
 
   const heroProvenanceBlock = `
           <span>${metrics.startupBociMs} ms startup</span>
@@ -456,14 +454,14 @@ export function syncSiteHtml(
           <span>${metrics.sizeBociMiB} MiB binary</span>
           <span class="sep" aria-hidden="true">·</span>
           <span class="meta">Synced from Bun ${metrics.env.bunVersion} benchmark (${metrics.benchmarkDate})</span>
-        `;
+          `;
 
   const benchLeadBlock = `
           Before <code>oci</code> sends a single request, Python has to start
-          and import the whole CLI package. That costs ${importFloor} ms on
-          every call, and it adds up in scripts. Watch the same start-up step,
-          at real speed:
-        `;
+          and import the whole CLI package. That costs ${importFloor} ms on every call,
+          and it adds up in scripts. Watch the same start-up step, at real
+          speed:
+          `;
 
   const raceBarsBlock = `
             <div class="lane">
@@ -476,7 +474,7 @@ export function syncSiteHtml(
               <div class="track"><div class="bar o" data-ms="${metrics.startupOciMs}"></div></div>
               <span class="t" data-ms="${metrics.startupOciMs}">0 ms</span>
             </div>
-          `;
+            `;
 
   const statsBlock = `
           <div class="stat">
@@ -533,26 +531,31 @@ export function syncSiteHtml(
             </div>
             <div class="x">${metrics.sizeRatio} <small>smaller, one file</small></div>
           </div>
-        `;
+          `;
+
+  const siteTargetVsBenchNote =
+    metrics.referenceVersion === metrics.env.ociCliVersion
+      ? ""
+      : `; current source targets\n          OCI CLI ${metrics.referenceVersion}`;
 
   const benchFootnoteBlock = `
-          Measured on an ${metrics.env.cpuModel} (${metrics.env.cpuThreads} threads), ${metrics.env.osPretty}, oci-cli ${metrics.env.ociCliVersion}
-          on Python ${metrics.env.pythonVersion}, Bun ${metrics.env.bunVersion} (${metrics.benchmarkDate}${targetVsBenchNote(metrics)}). Peak memory is taken through a tiny C
-          launcher so the parent process doesn't inflate it. Reproduce with
+          Measured on an ${metrics.env.cpuModel} (${metrics.env.cpuThreads} threads), ${metrics.env.osPretty}, oci-cli
+          ${metrics.env.ociCliVersion} on Python ${metrics.env.pythonVersion}, Bun ${metrics.env.bunVersion} (${metrics.benchmarkDate}${siteTargetVsBenchNote}). Peak memory is taken through a tiny C launcher so the
+          parent process doesn't inflate it. Reproduce with
           <code>bun run bench</code> (add <code>bench:live</code> for real API
           calls).
-        `;
+          `;
 
   const dropinOciTimeBlock = `<span class="m">oci      ${metrics.osNsGetOciSec}</span>`;
   const dropinBociTimeBlock = `<span class="m">boci     ${metrics.osNsGetBociSec}</span>`;
 
   const howExtractBlock = `
               ${totalCmds} <small>commands across ${metrics.serviceCount} services</small>
-            `;
+              `;
 
   const howExecuteBlock = `
               ${genCmds} <small>generated · ${customCmds} hand-written</small>
-            `;
+              `;
 
   const progressHeadBlock = `
             <h3>${totalCmds} of ${totalCmds} commands verified (100%)</h3>
@@ -560,7 +563,7 @@ export function syncSiteHtml(
               >${metrics.divergencesAccepted} accepted divergences · ${metrics.divergencesUnresolved} unresolved · run
               <code>bun run status</code> for live numbers</small
             >
-          `;
+            `;
 
   const faqScriptsBlock = `
             That's the point of the parity tests: all ${totalCmds} commands are
@@ -569,33 +572,32 @@ export function syncSiteHtml(
             documented in <code>DIVERGENCES.md</code>. With
             <code>BOCI_FALLBACK=oci</code>, any unsupported edge case is handed
             to the real oci.
-          `;
+            `;
 
   const faqBinaryBlock = `
           <summary>Why is the binary ${metrics.sizeBociMiB} MiB?</summary>
           <p>
-            The stripped Linux x64 glibc executable is about ${metrics.sizeBociMiB} MiB.
-            Most of it is the Bun ${metrics.env.bunVersion} AOT runtime with unused features
-            trimmed; the command data for all ${totalCmds} commands adds only
-            about 3.3 MiB. It's still one file, ${metrics.sizeRatio} smaller than the
-            ${metrics.sizeOciMiB} MiB Python install, with nothing else to set up.
+            The stripped Linux x64 glibc executable is about ${metrics.sizeBociMiB} MiB. Most of it
+            is the Bun ${metrics.env.bunVersion} AOT runtime with unused features trimmed; the
+            command data for all ${totalCmds} commands adds only about 3.3 MiB. It's
+            still one file, ${metrics.sizeRatio} smaller than the ${metrics.sizeOciMiB} MiB Python install, with
+            nothing else to set up.
           </p>
-        `;
+          `;
 
   const faqVersionBlock = `
             boci ${metrics.bociVersion} targets OCI CLI ${metrics.referenceVersion}. For compatibility with scripts
             that check the OCI CLI version, <code>boci --version</code> prints
             <code>${metrics.referenceVersion}</code>. See
-            <a
-              href="https://github.com/neves/boci/blob/main/CHANGELOG.md"
+            <a href="https://github.com/neves/boci/blob/main/CHANGELOG.md"
               >CHANGELOG.md</a
             >
             for release notes.
-          `;
+            `;
 
   const closingLeadBlock = `
           Drop it into your shell and leave the ${ociStartup} ms Python start-up behind.
-        `;
+          `;
 
   const cmdsLines = metrics.commands
     .map(
@@ -711,10 +713,7 @@ function formatMarkdownTable(
   rows: string[][],
 ): string {
   const widths = headers.map((header, index) =>
-    Math.max(
-      header.length,
-      ...rows.map((row) => (row[index] ?? "").length),
-    ),
+    Math.max(header.length, ...rows.map((row) => (row[index] ?? "").length)),
   );
   const pad = (value: string, width: number, align: "left" | "right") =>
     align === "right" ? value.padStart(width) : value.padEnd(width);
@@ -751,7 +750,7 @@ export function syncReadmeMd(
   const customCmds = formatInt(metrics.customCommands);
   const ociStartup = formatInt(metrics.startupOciMs);
 
-  const introBlock = `\nUse your existing OCI profiles, commands, and scripts. The standalone binary starts in **${metrics.startupBociMs} ms** for \`--version\`, **${metrics.startupSpeedup} faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.\n`;
+  const introBlock = `\n\nUse your existing OCI profiles, commands, and scripts. The standalone binary starts in **${metrics.startupBociMs} ms** for \`--version\`, **${metrics.startupSpeedup} faster** than the Python CLI in our [benchmarks](#benchmarks). It runs on Linux, macOS, and Windows without Python or a separate Bun installation.\n`;
 
   const compatibilityTable = formatMarkdownTable(
     ["Coverage", "Result"],
@@ -768,7 +767,7 @@ export function syncReadmeMd(
     ],
   );
 
-  const compatibilityBlock = `\nThe current source targets **OCI CLI ${metrics.referenceVersion}**. Published packages may target an earlier version. boci reads \`~/.oci/config\`, \`oci_cli_rc\`, and \`OCI_CLI_*\` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.\n\n${compatibilityTable}\n`;
+  const compatibilityBlock = `\n\nThe current source targets **OCI CLI ${metrics.referenceVersion}**. Published packages may target an earlier version. boci reads \`~/.oci/config\`, \`oci_cli_rc\`, and \`OCI_CLI_*\` environment variables. The parity suite compares requests, standard output, errors, and exit codes against Oracle’s CLI.\n\n${compatibilityTable}\n\n`;
 
   const summaryTable = formatMarkdownTable(
     ["", "boci", "oci"],
@@ -803,13 +802,13 @@ export function syncReadmeMd(
     ]),
   );
 
-  const benchmarksBlock = `\nThese measurements use the stripped Linux x64 glibc binary built with Bun ${metrics.env.bunVersion} AOT and runtime trimming. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.\n\n${summaryTable}\n\n${commandTable}\n\nMeasured by the Benchmark baseline workflow on an ${metrics.env.cpuModel} (${metrics.env.cpuThreads} threads) with ${metrics.env.osPretty} in a rootless container, using oci-cli ${metrics.env.ociCliVersion} on Python ${metrics.env.pythonVersion} (${metrics.benchmarkDate}${targetVsBenchNote(metrics)}). Timings are medians after the first of ${metrics.benchmarkRuns} runs. API scenarios use a local fake endpoint. Peak memory is measured with a C launcher. Earlier benchmarks used a different machine and different CLI versions. [Full results](bench/results/latest.md) · [Benchmark environment](bench/results/environment.txt)\n`;
+  const benchmarksBlock = `\n\nThese measurements use the stripped Linux x64 glibc binary built with Bun ${metrics.env.bunVersion} AOT and runtime trimming. The npm install runs the same binary directly when install scripts are enabled. The fallback launcher adds Node.js startup time.\n\n${summaryTable}\n\n${commandTable}\n\nMeasured by the Benchmark baseline workflow on an ${metrics.env.cpuModel} (${metrics.env.cpuThreads} threads) with ${metrics.env.osPretty} in a rootless container, using oci-cli ${metrics.env.ociCliVersion} on Python ${metrics.env.pythonVersion} (${metrics.benchmarkDate}${targetVsBenchNote(metrics)}). Timings are medians after the first of ${metrics.benchmarkRuns} runs. API scenarios use a local fake endpoint. Peak memory is measured with a C launcher. Earlier benchmarks used a different machine and different CLI versions. [Full results](bench/results/latest.md) · [Benchmark environment](bench/results/environment.txt)\n`;
 
-  const howItWorksBlock = `\n1. **Extract.** An extractor loads the pinned \`oci\` CLI and records every service, command, flag, default and HTTP operation as data. That's ${totalCmds} commands across ${metrics.serviceCount} services.\n2. **Execute.** One generic engine handles config, request signing, pagination, \`--query\` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's ${genCmds} generated commands and ${customCmds} hand-written ones.\n`;
+  const howItWorksBlock = `\n\n1. **Extract.** An extractor loads the pinned \`oci\` CLI and records every service, command, flag, default and HTTP operation as data. That's ${totalCmds} commands across ${metrics.serviceCount} services.\n2. **Execute.** One generic engine handles config, request signing, pagination, \`--query\` and output for every generated command. Hand-written code covers the rest, like multipart uploads. That's ${genCmds} generated commands and ${customCmds} hand-written ones.\n\n`;
 
-  const faqBinaryBlock = `\nThe Linux x64 glibc executable is about ${metrics.sizeBociMiB} MiB. Bun ${metrics.env.bunVersion} compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all ${totalCmds} commands in about 3.3 MiB. Every release target uses AOT and runtime trimming on a native runner. The workflow strips native symbols and runs each binary before publication.\n`;
+  const faqBinaryBlock = `\n\nThe Linux x64 glibc executable is about ${metrics.sizeBociMiB} MiB. Bun ${metrics.env.bunVersion} compiles its code ahead of time, trims unused parts of the runtime, and embeds the command data for all ${totalCmds} commands in about 3.3 MiB. Every release target uses AOT and runtime trimming on a native runner. The workflow strips native symbols and runs each binary before publication.\n`;
 
-  const faqVersionBlock = `\nboci ${metrics.bociVersion} targets OCI CLI ${metrics.referenceVersion}. For compatibility with scripts that check the OCI CLI version, \`boci --version\` prints \`${metrics.referenceVersion}\`. See [CHANGELOG.md](CHANGELOG.md) for release notes.\n`;
+  const faqVersionBlock = `\n\nboci ${metrics.bociVersion} targets OCI CLI ${metrics.referenceVersion}. For compatibility with scripts that check the OCI CLI version, \`boci --version\` prints \`${metrics.referenceVersion}\`. See [CHANGELOG.md](CHANGELOG.md) for release notes.\n`;
 
   let out = markdown;
   out = replaceMarkedBlock(out, "README.md", "readme-intro", introBlock);
@@ -856,7 +855,10 @@ export function formatDriftDiff(
   const actualLines = actual.split("\n");
   const expectedLines = expected.split("\n");
   const total = Math.max(actualLines.length, expectedLines.length);
-  const diffLines: string[] = [`--- ${filePath} (current)`, `+++ ${filePath} (expected)`];
+  const diffLines: string[] = [
+    `--- ${filePath} (current)`,
+    `+++ ${filePath} (expected)`,
+  ];
   let shown = 0;
 
   for (let i = 0; i < total; i++) {

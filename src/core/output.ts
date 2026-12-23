@@ -3,7 +3,7 @@
 // query) and printed as JSON (keys sorted), a table, or --raw-output text.
 import { Exit, type Invocation } from "../lib/io.ts";
 import { formatAsciiTable } from "../utils/asciiTable.ts";
-import { inheritedDiscriminator, type Models } from "./camelize.ts";
+import { inheritedDiscriminator, type Model, type Models } from "./camelize.ts";
 import type { OperationResult } from "./operation.ts";
 import {
   type CompiledExpression,
@@ -37,6 +37,29 @@ export class ModelDeserializationError extends Error {
 const floatFields = new WeakMap<object, Set<string>>();
 const floatArrays = new WeakSet<unknown[]>();
 const floatDicts = new WeakSet<object>();
+const sortedJsonNodes = new WeakSet<object>();
+
+type SortedAttribute = [
+  outKey: string,
+  name: string,
+  fieldType: string,
+  wire: string,
+];
+const sortedModelAttributes = new WeakMap<Model, SortedAttribute[]>();
+
+function getSortedModelAttributes(model: Model): SortedAttribute[] {
+  let cached = sortedModelAttributes.get(model);
+  if (cached) return cached;
+  cached = model.attributes.map(([name, fieldType, wire]): SortedAttribute => [
+    name.replaceAll("_", "-"),
+    name,
+    fieldType,
+    wire,
+  ]);
+  cached.sort(([a], [b]) => compareCodepoints(a, b));
+  sortedModelAttributes.set(model, cached);
+  return cached;
+}
 
 export function formatPythonFloat(n: number): string {
   if (Object.is(n, -0)) return "-0.0";
@@ -107,11 +130,25 @@ export function printResult(
   }
   try {
     if (result.paginatedData) {
+      const format = options.output ?? "json";
+      const hasQuery =
+        typeof options.query === "string" && options.query.length > 0;
+      const presort = format !== "table" && !hasQuery;
+      const renderOpts: RenderModelOptions = {
+        sortKeys: presort,
+        rawFloats: presort,
+      };
       const data = result.paginatedData.value;
       renderCliData(
         io,
         operation.responseType?.startsWith("list[")
-          ? renderModel(data, operation.responseType, result.responseModels)
+          ? renderModel(
+              data,
+              operation.responseType,
+              result.responseModels,
+              false,
+              renderOpts,
+            )
           : data,
         response.headers,
         options,
@@ -282,6 +319,14 @@ function renderGeneratedResponse(
     isWrappedCollectionAll ||
     emptyModel ||
     (Boolean(operation.responseType) && raw.trim().length > 0);
+  const format = options.output ?? "json";
+  const hasQuery =
+    typeof options.query === "string" && options.query.length > 0;
+  const presort = format !== "table" && !hasQuery;
+  const renderOpts: RenderModelOptions = {
+    sortKeys: presort,
+    rawFloats: presort,
+  };
   let value: unknown;
   if (isWrappedCollectionAll && rawPages) {
     const aggregated: Record<string, unknown[]> = {};
@@ -294,7 +339,13 @@ function renderGeneratedResponse(
       } catch {
         continue;
       }
-      const rendered = renderModel(parsed, operation.responseType!, models);
+      const rendered = renderModel(
+        parsed,
+        operation.responseType!,
+        models,
+        false,
+        renderOpts,
+      );
       if (isPlainObject(rendered)) {
         for (const [k, v] of Object.entries(rendered)) {
           if (Array.isArray(v)) {
@@ -309,7 +360,7 @@ function renderGeneratedResponse(
     }
     value = aggregated;
   } else if (emptyModel) {
-    value = renderModel({}, operation.responseType!, models);
+    value = renderModel({}, operation.responseType!, models, false, renderOpts);
   } else if (hasBody) {
     let parsed: unknown;
     let parsedOk = false;
@@ -337,6 +388,8 @@ function renderGeneratedResponse(
                     : parsed,
                 operation.responseType!,
                 models,
+                false,
+                renderOpts,
               );
     }
   }
@@ -580,29 +633,96 @@ function compareCodepoints(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-const jsonRaw = (JSON as unknown as { rawJSON(s: string): unknown }).rawJSON;
+const jsonRawApi = JSON as unknown as {
+  rawJSON(s: string): unknown;
+  isRawJSON(v: unknown): boolean;
+};
+const jsonRaw = jsonRawApi.rawJSON;
+const isRawJson = jsonRawApi.isRawJSON;
+
+function setOwnProperty(
+  obj: Record<string, unknown>,
+  key: string,
+  val: unknown,
+): void {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, key, {
+      value: val,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    obj[key] = val;
+  }
+}
 
 function sortJson(value: unknown, asFloat = false): unknown {
   if (asFloat && typeof value === "number" && Number.isFinite(value)) {
     return jsonRaw(formatPythonFloat(value));
   }
+  if (typeof value !== "object" || value === null) return value;
+  if (isRawJson(value)) return value;
+  if (!asFloat && sortedJsonNodes.has(value)) return value;
   if (Array.isArray(value)) {
     const isFloatArr = floatArrays.has(value);
-    return value.map((item) => sortJson(item, isFloatArr));
+    const len = value.length;
+    let out: unknown[] | undefined;
+    for (let i = 0; i < len; i++) {
+      const item = value[i];
+      const next = sortJson(item, isFloatArr);
+      if (out) {
+        out[i] = next;
+      } else if (!Object.is(next, item)) {
+        out = new Array<unknown>(len);
+        for (let j = 0; j < i; j++) out[j] = value[j];
+        out[i] = next;
+      }
+    }
+    return out ?? value;
   }
-  if (value && typeof value === "object") {
-    const isFloatDict = floatDicts.has(value);
-    const floats = floatFields.get(value);
-    return Object.fromEntries(
-      Object.entries(value)
-        .sort(([a], [b]) => compareCodepoints(a, b))
-        .map(([k, v]) => [
-          k,
-          sortJson(v, isFloatDict || Boolean(floats?.has(k))),
-        ]),
+  const record = value as Record<string, unknown>;
+  const isFloatDict = floatDicts.has(record);
+  const floats = floatFields.get(record);
+  const keys = Object.keys(record);
+  const len = keys.length;
+  let sorted = true;
+  for (let i = 1; i < len; i++) {
+    if (compareCodepoints(keys[i - 1]!, keys[i]!) > 0) {
+      sorted = false;
+      break;
+    }
+  }
+  if (sorted) {
+    let out: Record<string, unknown> | undefined;
+    for (let i = 0; i < len; i++) {
+      const k = keys[i]!;
+      const v = record[k];
+      const next = sortJson(v, isFloatDict || Boolean(floats?.has(k)));
+      if (out) {
+        setOwnProperty(out, k, next);
+      } else if (!Object.is(next, v)) {
+        out = {};
+        for (let j = 0; j < i; j++) {
+          const prevKey = keys[j]!;
+          setOwnProperty(out, prevKey, record[prevKey]);
+        }
+        setOwnProperty(out, k, next);
+      }
+    }
+    return out ?? record;
+  }
+  keys.sort(compareCodepoints);
+  const out: Record<string, unknown> = {};
+  for (let i = 0; i < len; i++) {
+    const k = keys[i]!;
+    setOwnProperty(
+      out,
+      k,
+      sortJson(record[k], isFloatDict || Boolean(floats?.has(k))),
     );
   }
-  return value;
+  return out;
 }
 
 export function applyEnum(
@@ -639,11 +759,35 @@ export function applyEnum(
   return "UNKNOWN_ENUM_VALUE";
 }
 
+export type RenderModelOptions = {
+  sortKeys?: boolean;
+  rawFloats?: boolean;
+};
+
 export function renderModel(
   value: unknown,
   type: string,
   models?: Models[string],
   snakeCase = false,
+  options?: RenderModelOptions,
+): unknown {
+  return renderModelValue(
+    value,
+    type,
+    models,
+    snakeCase,
+    Boolean(options?.sortKeys) && !snakeCase,
+    Boolean(options?.rawFloats),
+  );
+}
+
+function renderModelValue(
+  value: unknown,
+  type: string,
+  models: Models[string] | undefined,
+  snakeCase: boolean,
+  sortKeys: boolean,
+  rawFloats: boolean,
 ): unknown {
   if (value === null || value === undefined) return value;
   if (type === "datetime" && typeof value === "string")
@@ -677,28 +821,67 @@ export function renderModel(
   if (Array.isArray(value)) {
     const element = /^list\[(.*)\]$/.exec(type)?.[1];
     if (element) {
-      const mapped = value.map((item) =>
-        renderModel(item, element, models, snakeCase),
-      );
-      if (element === "float") floatArrays.add(mapped);
+      const len = value.length;
+      const mapped = new Array<unknown>(len);
+      const emitRawFloat = rawFloats && element === "float";
+      for (let i = 0; i < len; i++) {
+        let item = renderModelValue(
+          value[i],
+          element,
+          models,
+          snakeCase,
+          sortKeys,
+          rawFloats,
+        );
+        if (emitRawFloat && typeof item === "number" && Number.isFinite(item)) {
+          item = jsonRaw(formatPythonFloat(item));
+        }
+        mapped[i] = item;
+      }
+      if (element === "float" && !rawFloats) floatArrays.add(mapped);
+      if (sortKeys && rawFloats) sortedJsonNodes.add(mapped);
       return mapped;
     }
-    if (!models?.[type]) return value;
+    if (!models?.[type]) return sortKeys ? sortJson(value) : value;
   }
   const data = Array.isArray(value) ? {} : (value as Record<string, unknown>);
   const dictValue = /^dict\([^,]+, (.*)\)$/.exec(type)?.[1];
   if (dictValue) {
-    const mapped = Object.fromEntries(
-      Object.entries(data).map(([key, item]) => [
-        key,
-        renderModel(item, dictValue, models, snakeCase),
-      ]),
-    );
-    if (dictValue === "float") floatDicts.add(mapped);
+    const keys = Object.keys(data);
+    const len = keys.length;
+    if (sortKeys && len > 1) {
+      let sorted = true;
+      for (let i = 1; i < len; i++) {
+        if (compareCodepoints(keys[i - 1]!, keys[i]!) > 0) {
+          sorted = false;
+          break;
+        }
+      }
+      if (!sorted) keys.sort(compareCodepoints);
+    }
+    const mapped: Record<string, unknown> = {};
+    const emitRawFloat = rawFloats && dictValue === "float";
+    for (let i = 0; i < len; i++) {
+      const key = keys[i]!;
+      let item = renderModelValue(
+        data[key],
+        dictValue,
+        models,
+        snakeCase,
+        sortKeys,
+        rawFloats,
+      );
+      if (emitRawFloat && typeof item === "number" && Number.isFinite(item)) {
+        item = jsonRaw(formatPythonFloat(item));
+      }
+      setOwnProperty(mapped, key, item);
+    }
+    if (dictValue === "float" && !rawFloats) floatDicts.add(mapped);
+    if (sortKeys && rawFloats) sortedJsonNodes.add(mapped);
     return mapped;
   }
   let model = models?.[type];
-  if (!model) return data;
+  if (!model) return sortKeys ? sortJson(data) : data;
   const disc = inheritedDiscriminator(models?.[type] ? models : {}, model);
   if (disc && typeof disc !== "string") {
     if (!Object.hasOwn(data, disc.field)) {
@@ -713,6 +896,45 @@ export function renderModel(
   }
   const out: Record<string, unknown> = {};
   let floats: Set<string> | undefined;
+  if (sortKeys) {
+    const attrs = getSortedModelAttributes(model);
+    for (let i = 0; i < attrs.length; i++) {
+      const [outKey, name, fieldType, wire] = attrs[i]!;
+      const rawVal = Object.hasOwn(data, wire)
+        ? data[wire]
+        : Object.hasOwn(data, name)
+          ? data[name]
+          : null;
+      let fieldVal = renderModelValue(
+        rawVal,
+        fieldType,
+        models,
+        false,
+        true,
+        rawFloats,
+      );
+      const allowed = model.enums?.[name];
+      const strictAllowed = model.strictEnums?.[name];
+      if (allowed) {
+        fieldVal = applyEnum(name, fieldType, fieldVal, allowed, false);
+      } else if (strictAllowed) {
+        fieldVal = applyEnum(name, fieldType, fieldVal, strictAllowed, true);
+      }
+      if (fieldType === "float" && typeof fieldVal === "number") {
+        if (rawFloats) {
+          if (Number.isFinite(fieldVal)) {
+            fieldVal = jsonRaw(formatPythonFloat(fieldVal));
+          }
+        } else {
+          (floats ??= new Set()).add(outKey);
+        }
+      }
+      out[outKey] = fieldVal;
+    }
+    if (floats) floatFields.set(out, floats);
+    if (rawFloats) sortedJsonNodes.add(out);
+    return out;
+  }
   for (const [name, fieldType, wire] of model.attributes) {
     const outKey = snakeCase ? name : name.replaceAll("_", "-");
     const rawVal = Object.hasOwn(data, wire)
@@ -720,7 +942,14 @@ export function renderModel(
       : Object.hasOwn(data, name)
         ? data[name]
         : null;
-    let fieldVal = renderModel(rawVal, fieldType, models, snakeCase);
+    let fieldVal = renderModelValue(
+      rawVal,
+      fieldType,
+      models,
+      snakeCase,
+      false,
+      rawFloats,
+    );
     const allowed = model.enums?.[name];
     const strictAllowed = model.strictEnums?.[name];
     if (allowed) {
@@ -729,7 +958,13 @@ export function renderModel(
       fieldVal = applyEnum(name, fieldType, fieldVal, strictAllowed, true);
     }
     if (fieldType === "float" && typeof fieldVal === "number") {
-      (floats ??= new Set()).add(outKey);
+      if (rawFloats) {
+        if (Number.isFinite(fieldVal)) {
+          fieldVal = jsonRaw(formatPythonFloat(fieldVal));
+        }
+      } else {
+        (floats ??= new Set()).add(outKey);
+      }
     }
     out[outKey] = fieldVal;
   }

@@ -3,7 +3,13 @@
 import { expect, test } from "bun:test";
 import { Exit, type Invocation } from "../../src/lib/io.ts";
 import type { OperationResult } from "../../src/core/operation.ts";
-import { type OutputOptions, printResult } from "../../src/core/output.ts";
+import {
+  type OutputOptions,
+  printResult,
+  renderCliData,
+  renderDocument,
+  renderModel,
+} from "../../src/core/output.ts";
 
 function invocation() {
   const out: string[] = [];
@@ -709,5 +715,271 @@ test("formatServiceError escapes non-ASCII characters and printResult preserves 
   );
   expect(text).toContain(
     '"request_endpoint": "GET https://clusterPlacementGroups.us-ashburn-1.oci.oraclecloud.com/20230801/workRequests"',
+  );
+});
+
+test("pre-sorted JSON output sorts nested models, dicts, untyped objects, and formats floats", () => {
+  const models = {
+    Root: {
+      attributes: [
+        ["z_nested", "Child", "zNested"],
+        ["a_float", "float", "aFloat"],
+        ["scores", "list[float]", "scores"],
+        ["metrics", "dict(str, float)", "metrics"],
+        ["freeform", "dict(str, object)", "freeform"],
+        ["tags", "dict(str, str)", "tags"],
+      ] as [string, string, string][],
+    },
+    Child: {
+      attributes: [
+        ["second_field", "float", "secondField"],
+        ["first_field", "str", "firstField"],
+      ] as [string, string, string][],
+    },
+  };
+  const body = {
+    zNested: { secondField: 2, firstField: "hi" },
+    aFloat: 0,
+    scores: [1, 2.5, 0],
+    metrics: { z: 3, a: 1 },
+    freeform: { b: { y: 1, x: 2 }, a: [{ d: 1, c: 2 }] },
+    tags: { "k-2": "v2", "K-1": "v1" },
+  };
+  const { io, out } = invocation();
+  printResult(
+    io,
+    result(
+      body,
+      {},
+      {
+        operation: {
+          client: "things",
+          method: "get_root",
+          http: "GET",
+          path: "/root/1",
+          responseType: "Root",
+          queryParams: {},
+        },
+        responseModels: models,
+      },
+    ),
+    { rc },
+  );
+  const text = out.join("");
+  expect(text).toBe(
+    [
+      "{",
+      '  "data": {',
+      '    "a-float": 0.0,',
+      '    "freeform": {',
+      '      "a": [',
+      "        {",
+      '          "c": 2,',
+      '          "d": 1',
+      "        }",
+      "      ],",
+      '      "b": {',
+      '        "x": 2,',
+      '        "y": 1',
+      "      }",
+      "    },",
+      '    "metrics": {',
+      '      "a": 1.0,',
+      '      "z": 3.0',
+      "    },",
+      '    "scores": [',
+      "      1.0,",
+      "      2.5,",
+      "      0.0",
+      "    ],",
+      '    "tags": {',
+      '      "K-1": "v1",',
+      '      "k-2": "v2"',
+      "    },",
+      '    "z-nested": {',
+      '      "first-field": "hi",',
+      '      "second-field": 2.0',
+      "    }",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  );
+
+  const renderedDefault = renderModel(body, "Root", models) as Record<
+    string,
+    unknown
+  >;
+  expect(Object.keys(renderedDefault)).toEqual([
+    "z-nested",
+    "a-float",
+    "scores",
+    "metrics",
+    "freeform",
+    "tags",
+  ]);
+  expect(typeof renderedDefault["a-float"]).toBe("number");
+});
+
+test("--query evaluates numeric float comparisons and still formats floats in JSON output", () => {
+  const models = {
+    Metric: {
+      attributes: [
+        ["name", "str", "name"],
+        ["cpus", "float", "cpus"],
+        ["scores", "list[float]", "scores"],
+      ] as [string, string, string][],
+    },
+  };
+  const body = {
+    items: [
+      { name: "small", cpus: 0, scores: [1, 2] },
+      { name: "large", cpus: 4, scores: [3, 4] },
+    ],
+  };
+  const op = {
+    client: "things",
+    method: "list_metrics",
+    http: "GET",
+    path: "/metrics",
+    responseType: "list[Metric]",
+    queryParams: {},
+  };
+
+  const { io, out } = invocation();
+  printResult(io, result(body, {}, { operation: op, responseModels: models }), {
+    query: "data[?cpus > `1`]",
+    rc,
+  });
+  const text = out.join("");
+  expect(text).toContain('"cpus": 4.0');
+  expect(text).toContain("3.0");
+  expect(text).toContain("4.0");
+  expect(text).not.toContain("small");
+
+  const zero = invocation();
+  printResult(
+    zero.io,
+    result(body, {}, { operation: op, responseModels: models }),
+    { query: "data[?cpus == `0`].name", rc },
+  );
+  expect(JSON.parse(zero.out.join(""))).toEqual(["small"]);
+
+  const keysRun = invocation();
+  printResult(
+    keysRun.io,
+    result(body, {}, { operation: op, responseModels: models }),
+    { query: "keys(data[0])", rc },
+  );
+  expect(JSON.parse(keysRun.out.join(""))).toEqual(["name", "cpus", "scores"]);
+
+  const typeErr = invocation();
+  expect(() =>
+    printResult(
+      typeErr.io,
+      result(body, {}, { operation: op, responseModels: models }),
+      { query: "keys(data)", rc },
+    ),
+  ).toThrow(Exit);
+  expect(typeErr.err.join("")).toContain(
+    "[{'name': 'small', 'cpus': 0, 'scores': [1, 2]}",
+  );
+});
+
+test("--output table preserves nested dict key order and formats floats", () => {
+  const { io, out } = invocation();
+  const res = result(
+    {
+      label: "row1",
+      tags: { z: "last", a: "first" },
+      cpus: 2,
+    },
+    {},
+    {
+      operation: {
+        client: "things",
+        method: "get_row",
+        http: "GET",
+        path: "/row/1",
+        responseType: "Row",
+        queryParams: {},
+      },
+      responseModels: {
+        Row: {
+          attributes: [
+            ["label", "str", "label"],
+            ["tags", "dict(str, str)", "tags"],
+            ["cpus", "float", "cpus"],
+          ],
+        },
+      },
+    },
+  );
+  printResult(io, res, { output: "table", rc });
+  expect(out.join("")).toContain(
+    "| 2.0  | row1  | {'z': 'last', 'a': 'first'} |",
+  );
+});
+
+test("--all wrapped collection aggregates list[float] and nested models with sorted JSON", () => {
+  const { io, out } = invocation();
+  const res = result(
+    {},
+    {},
+    {
+      operation: {
+        client: "things",
+        method: "list_wrapped",
+        http: "GET",
+        path: "/wrapped",
+        responseType: "WrappedCollection",
+        queryParams: {},
+      },
+      responseModels: {
+        WrappedCollection: {
+          attributes: [
+            ["scores", "list[float]", "scores"],
+            ["items", "list[Item]", "items"],
+          ],
+        },
+        Item: {
+          attributes: [
+            ["b_val", "float", "bVal"],
+            ["a_val", "str", "aVal"],
+          ],
+        },
+      },
+      allPages: true,
+      rawPages: [
+        JSON.stringify({ scores: [1], items: [{ bVal: 2, aVal: "one" }] }),
+        JSON.stringify({ scores: [3], items: [{ bVal: 4, aVal: "two" }] }),
+      ],
+    },
+  );
+  printResult(io, res, { rc });
+  const text = out.join("");
+  expect(text).toContain('"scores": [\n      1.0,\n      3.0\n    ]');
+  expect(text.indexOf('"items"')).toBeLessThan(text.indexOf('"scores"'));
+  expect(text.indexOf('"a-val"')).toBeLessThan(text.indexOf('"b-val"'));
+  expect(text).toContain('"b-val": 2.0');
+  expect(text).toContain('"b-val": 4.0');
+});
+
+test("sortJson copy-on-write does not mutate caller-owned objects or arrays", () => {
+  const unsorted = { z: 1, a: [{ b: 2, a: 1 }] };
+  const alreadySorted = { a: [{ a: 1, b: 2 }], z: 1 };
+  const run1 = invocation();
+  renderDocument(run1.io, unsorted, { rc });
+  expect(Object.keys(unsorted)).toEqual(["z", "a"]);
+  expect(Object.keys(unsorted.a[0]!)).toEqual(["b", "a"]);
+  expect(run1.out.join("")).toBe(
+    `${JSON.stringify({ a: [{ a: 1, b: 2 }], z: 1 }, null, 2)}\n`,
+  );
+
+  const run2 = invocation();
+  renderCliData(run2.io, alreadySorted, null, { rc });
+  expect(Object.keys(alreadySorted)).toEqual(["a", "z"]);
+  expect(run2.out.join("")).toBe(
+    `${JSON.stringify({ data: { a: [{ a: 1, b: 2 }], z: 1 } }, null, 2)}\n`,
   );
 });

@@ -1496,6 +1496,7 @@ export type SdkOperationCall = {
   settings: ClientSettings;
   spec: Pick<ServiceSpec, "clients" | "models">;
   index: Pick<Index, "regions">;
+  serviceClient?: ServiceClient;
 };
 
 /** Bind positional + keyword arguments to an SDK method's parameter names. */
@@ -1677,13 +1678,15 @@ export async function callSdkOperation(
     }
   }
   const client = spec.clients[operation.client] as Record<string, unknown>;
-  const sc = await createServiceClient(io, {
-    client,
-    values: {},
-    rootValues,
-    settings,
-    index,
-  });
+  const sc =
+    call.serviceClient ??
+    (await createServiceClient(io, {
+      client,
+      values: {},
+      rootValues,
+      settings,
+      index,
+    }));
   const pathParams: Record<string, string> = {};
   for (const [name, arg] of Object.entries(operation.pathParams ?? {})) {
     const fixed = operation.fixedPathParams?.[name];
@@ -1776,6 +1779,7 @@ export type BaseClientApiCall = {
   settings: ClientSettings;
   spec: Pick<ServiceSpec, "clients" | "models">;
   index: Pick<Index, "regions">;
+  serviceClient?: ServiceClient;
 };
 
 /**
@@ -1814,13 +1818,15 @@ export async function callBaseClientApi(
     }
   }
   const client = spec.clients[operation.client] as Record<string, unknown>;
-  const sc = await createServiceClient(io, {
-    client,
-    values: {},
-    rootValues,
-    settings,
-    index,
-  });
+  const sc =
+    call.serviceClient ??
+    (await createServiceClient(io, {
+      client,
+      values: {},
+      rootValues,
+      settings,
+      index,
+    }));
   const pathParams: Record<string, string> = {};
   if (rawPathParams) {
     for (const [k, v] of Object.entries(rawPathParams)) {
@@ -1923,6 +1929,7 @@ export type RawSessionRequestCall = {
   rootValues: Record<string, unknown>;
   settings: ClientSettings;
   index: Pick<Index, "regions">;
+  serviceClient?: ServiceClient;
 };
 
 export type RawSessionResponse = {
@@ -1943,13 +1950,15 @@ export async function callRawSessionRequest(
   io: Invocation,
   call: RawSessionRequestCall,
 ): Promise<RawSessionResponse> {
-  const sc = await createServiceClient(io, {
-    client: {},
-    values: {},
-    rootValues: call.rootValues,
-    settings: call.settings,
-    index: call.index,
-  });
+  const sc =
+    call.serviceClient ??
+    (await createServiceClient(io, {
+      client: {},
+      values: {},
+      rootValues: call.rootValues,
+      settings: call.settings,
+      index: call.index,
+    }));
   const url = new URL(call.url);
   if (call.params) {
     for (const [k, v] of Object.entries(call.params)) {

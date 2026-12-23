@@ -3,9 +3,11 @@
 // `bun run scaffold <key>` generates commands on top of these.
 import {
   callOperation,
+  createServiceClient,
   parseSdkResponseData,
   type GeneratedCommand,
   type OperationResult,
+  type ServiceClient,
 } from "../core/operation.ts";
 import {
   printResult,
@@ -69,6 +71,35 @@ export function sdkCommand(
 }
 
 /**
+ * Build a reusable ServiceClient for a Custom command's target operation.
+ */
+export async function createCommandClient(
+  ctx: CustomCommandContext,
+  service: string,
+  name: string,
+  values: Record<string, unknown>,
+  command?: GeneratedCommand,
+): Promise<ServiceClient> {
+  const spec =
+    service === ctx.spec.service ? ctx.spec : await loadService(service);
+  const operationCommand = command ?? (spec.commands[name] as GeneratedCommand);
+  const operation = operationCommand.operation as OperationSpec;
+  const client = spec.clients[operation.client] as Record<string, unknown>;
+  const hasNoneRetry =
+    operationCommand.bindings?.some(
+      (b) => b.transform === "NoneRetryStrategy",
+    ) === true;
+  return createServiceClient(ctx.io, {
+    client,
+    values,
+    rootValues: ctx.rootValues,
+    settings: ctx.settings,
+    index: ctx.index,
+    noRetry: hasNoneRetry,
+  });
+}
+
+/**
  * Send one request: either a Leaf command by name from `service`'s spec (a generated
  * command, whose operation and bindings are reused), or an explicit `command`.
  */
@@ -78,6 +109,7 @@ export async function callCommand(
   name: string,
   values: Record<string, unknown>,
   command?: GeneratedCommand,
+  serviceClient?: ServiceClient,
 ): Promise<OperationResult> {
   const spec =
     service === ctx.spec.service ? ctx.spec : await loadService(service);
@@ -89,6 +121,7 @@ export async function callCommand(
     index: ctx.index,
     command: operationCommand,
     values,
+    serviceClient,
   });
 }
 
@@ -109,8 +142,10 @@ export async function listPages(
   { multipleKeys = false, sdkList = false }: ListOptions = {},
 ): Promise<{ items: unknown[]; lastResult: OperationResult }> {
   const options = outputOptions(ctx);
-  const call = (values: Record<string, unknown>) =>
-    callCommand(ctx, ctx.spec.service, name, values, command);
+  const call = (
+    values: Record<string, unknown>,
+    serviceClient?: ServiceClient,
+  ) => callCommand(ctx, ctx.spec.service, name, values, command, serviceClient);
   const responseType = (command ?? ctx.spec.commands[name])?.operation
     ?.responseType;
   const collection = responseType && !responseType.startsWith("list[");
@@ -153,17 +188,27 @@ export async function listPages(
   // of them until chained), or the last scalar (_multiple_keys).
   const fields = new Map<string, { attribute: Attribute; value: unknown }>();
   const aggregated: unknown[] = [];
+  const serviceClient = await createCommandClient(
+    ctx,
+    ctx.spec.service,
+    name,
+    args,
+    command,
+  );
   let result: OperationResult;
   try {
     do {
       const count = Math.min(size, remaining);
-      result = await call({
-        ...args,
-        page,
-        all_pages: false,
-        page_size: undefined,
-        limit: Number.isFinite(count) ? count : undefined,
-      });
+      result = await call(
+        {
+          ...args,
+          page,
+          all_pages: false,
+          page_size: undefined,
+          limit: Number.isFinite(count) ? count : undefined,
+        },
+        serviceClient,
+      );
       if (!result.response.ok) printResult(ctx.io, result, options);
       if (collection) {
         const data = (parseJsonBody(result.raw) ?? {}) as Record<

@@ -1,8 +1,49 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Env } from "../lib/io.ts";
 import { isNoProxyHost } from "../utils/isNoProxyHost.ts";
 import { expandUser } from "./config.ts";
+
+type CachedCaBundle = {
+  mtimeMs: number;
+  size: number;
+  pem: string;
+};
+
+const MAX_CA_BUNDLE_CACHE_ENTRIES = 64;
+const caBundleCache = new Map<string, CachedCaBundle>();
+
+function readCachedCaBundle(resolvedCa: string): string | undefined {
+  let stat: ReturnType<typeof statSync>;
+  try {
+    stat = statSync(resolvedCa);
+  } catch {
+    caBundleCache.delete(resolvedCa);
+    return undefined;
+  }
+  const cached = caBundleCache.get(resolvedCa);
+  if (
+    cached &&
+    cached.mtimeMs === stat.mtimeMs &&
+    cached.size === stat.size
+  ) {
+    return cached.pem;
+  }
+  const pem = readFileSync(resolvedCa, "utf8");
+  if (
+    !caBundleCache.has(resolvedCa) &&
+    caBundleCache.size >= MAX_CA_BUNDLE_CACHE_ENTRIES
+  ) {
+    const oldest = caBundleCache.keys().next().value;
+    if (oldest !== undefined) caBundleCache.delete(oldest);
+  }
+  caBundleCache.set(resolvedCa, {
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    pem,
+  });
+  return pem;
+}
 
 /** Resolve proxy URL and custom CA bundle from invocation env (mirrors Python requests). */
 export function fetchTransportFromEnv(
@@ -24,8 +65,9 @@ export function fetchTransportFromEnv(
   let tls: { ca: string } | undefined;
   if (caPath) {
     const resolvedCa = resolve(cwd, expandUser(caPath, env));
-    if (existsSync(resolvedCa)) {
-      tls = { ca: readFileSync(resolvedCa, "utf8") };
+    const ca = readCachedCaBundle(resolvedCa);
+    if (ca !== undefined) {
+      tls = { ca };
     }
   }
   return {

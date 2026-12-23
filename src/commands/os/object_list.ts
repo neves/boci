@@ -1,10 +1,12 @@
 // Reference: services/object_storage/src/oci_cli_object_storage/objectstorage_cli_extended.py:415 (125 lines)
 import type { Models } from "../../core/camelize.ts";
+import type { ServiceClient } from "../../core/operation.ts";
 import { printResult, renderModel } from "../../core/output.ts";
 import type { CustomCommandContext } from "../../core/registry.ts";
 import type { OperationSpec } from "../../core/spec.ts";
 import {
   callCommand,
+  createCommandClient,
   outputOptions,
   sdkCommand,
 } from "../../lib/custom-command.ts";
@@ -100,9 +102,27 @@ export async function runOsObjectList(
     limit = 100;
   }
 
+  const command = sdkCommand(ctx, "object list", listObjectsOperation);
+  let serviceClient: ServiceClient | undefined;
+  const getServiceClient = async () =>
+    (serviceClient ??= await createCommandClient(
+      ctx,
+      "os",
+      "object list",
+      ctx.values,
+      command,
+    ));
+
   let namespace = ctx.values.namespace as string | undefined;
   if (namespace === undefined) {
-    const nsResult = await callCommand(ctx, "os", "ns get", {});
+    const nsResult = await callCommand(
+      ctx,
+      "os",
+      "ns get",
+      {},
+      undefined,
+      await getServiceClient(),
+    );
     if (!nsResult.response.ok) {
       ctx.usageError(
         `Unable to retrieve namespace internally. Please provide the namespace using the option "--['namespace']".`,
@@ -116,9 +136,9 @@ export async function runOsObjectList(
   }
 
   const fields = (ctx.values.fields as string | undefined) ?? DEFAULT_FIELDS;
-  const command = sdkCommand(ctx, "object list", listObjectsOperation);
   const allObjects: unknown[] = [];
   const prefixes: string[] = [];
+  const seenPrefixes = new Set<string>();
   let remainingItemCount = limit ?? 0;
   let keepPaginatingForAll = true;
   let fetchedAtLeastOnce = false;
@@ -154,6 +174,7 @@ export async function runOsObjectList(
         ...(start ? { start } : {}),
       },
       command,
+      await getServiceClient(),
     );
 
     if (!result.response.ok) {
@@ -165,7 +186,10 @@ export async function runOsObjectList(
     const payload = (parseJsonBody(result.raw) ?? {}) as ListObjectsPayload;
     if (Array.isArray(payload.prefixes)) {
       for (const p of payload.prefixes) {
-        if (!prefixes.includes(p)) prefixes.push(p);
+        if (!seenPrefixes.has(p)) {
+          seenPrefixes.add(p);
+          prefixes.push(p);
+        }
       }
     }
 

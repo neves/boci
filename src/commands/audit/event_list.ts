@@ -5,6 +5,7 @@ import type { CustomCommandContext } from "../../core/registry.ts";
 import type { OperationSpec } from "../../core/spec.ts";
 import {
   callCommand,
+  createCommandClient,
   extractListItems,
   listPages,
   outputOptions,
@@ -77,6 +78,13 @@ export async function runAuditEventList(
     let page = ctx.values.page as string | undefined;
     let first = true;
     ctx.io.out('{ "data": \n[ ');
+    const serviceClient = await createCommandClient(
+      ctx,
+      "audit",
+      "event list",
+      ctx.values,
+      command,
+    );
     while (true) {
       const result = await callCommand(
         ctx,
@@ -88,6 +96,7 @@ export async function runAuditEventList(
           ...(page !== undefined ? { page } : {}),
         },
         command,
+        serviceClient,
       );
       if (!result.response.ok) {
         printResult(ctx.io, result, outputOptions(ctx));

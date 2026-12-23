@@ -30,7 +30,7 @@ const EVERYONE_NAMES = new Set([
 function defaultWindowsRunner(cmd: string[]): WindowsCommandResult {
   const res = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" });
   return {
-    exitCode: res.exitCode,
+    exitCode: res.exitCode ?? 1,
     stdout: new TextDecoder().decode(res.stdout),
     stderr: new TextDecoder().decode(res.stderr),
   };

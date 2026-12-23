@@ -839,7 +839,8 @@ function applyCompiledEnum(
   value: unknown,
   spec: CompiledEnum,
 ): unknown {
-  const formatAllowed = () => `[${spec.allowed.map((v) => `'${v}'`).join(", ")}]`;
+  const formatAllowed = () =>
+    `[${spec.allowed.map((v) => `'${v}'`).join(", ")}]`;
   if (spec.isListStr && Array.isArray(value)) {
     const out = new Array<unknown>(value.length);
     for (let i = 0; i < value.length; i++) {
@@ -907,6 +908,7 @@ function renderWithDescriptor(
           if (typeof value === "number") return String(value);
           return value;
       }
+      return value;
     }
     case "list": {
       if (!Array.isArray(value)) return value;

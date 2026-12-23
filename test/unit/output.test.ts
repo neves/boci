@@ -903,7 +903,10 @@ test("renderModel caches compiled plans and does not re-walk discriminators or r
   const models = {
     Plain: plainModel,
     Base: baseModel,
-    Mid: { attributes: [] as [string, string, string][], discriminator: "Base" },
+    Mid: {
+      attributes: [] as [string, string, string][],
+      discriminator: "Base",
+    },
     Leaf: {
       attributes: [
         ["kind", "str", "kind"],

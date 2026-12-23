@@ -214,7 +214,11 @@ describe("runtime _OCI_COMPLETE handler", () => {
           usage: "[OPTIONS] COMMAND [ARGS]...",
           text: "",
           records: [],
-          parse: { interspersed: true, ignoreUnknown: false, allowExtra: false },
+          parse: {
+            interspersed: true,
+            ignoreUnknown: false,
+            allowExtra: false,
+          },
         },
         params: [],
       },
@@ -389,9 +393,14 @@ describe("runtime _OCI_COMPLETE handler", () => {
       });
       expect(seqAlias.lines).toContain("bkt");
 
-      const followAlias = await runComplete("oci objstore bkt ", 3, "complete", {
-        OCI_CLI_RC_FILE: rcPath,
-      });
+      const followAlias = await runComplete(
+        "oci objstore bkt ",
+        3,
+        "complete",
+        {
+          OCI_CLI_RC_FILE: rcPath,
+        },
+      );
       expect(followAlias.lines).toContain("list");
       expect(followAlias.lines).toContain("ls");
 
@@ -422,7 +431,11 @@ describe("runtime _OCI_COMPLETE handler", () => {
     expect(bashOut.lines).toContain("create");
     expect(bashOut.lines.every((l) => !l.includes("\t"))).toBe(true);
 
-    for (const mode of ["zsh_complete", "fish_complete", "powershell_complete"]) {
+    for (const mode of [
+      "zsh_complete",
+      "fish_complete",
+      "powershell_complete",
+    ]) {
       const res = await runComplete("boci os ", 2, mode);
       expect(res.code).toBe(0);
       const bucketLine = res.lines.find((l) => l.startsWith("bucket"));

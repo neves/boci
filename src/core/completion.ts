@@ -196,7 +196,10 @@ export function splitArgString(input: string): string[] {
 function sanitizeHelp(raw: string | undefined): string {
   if (!raw) return "";
   const firstParagraph = raw.split(/\r?\n\s*\r?\n/)[0] ?? "";
-  const singleLine = firstParagraph.replace(/[\t\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+  const singleLine = firstParagraph
+    .replace(/[\t\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (singleLine.length <= 100) return singleLine;
   return `${singleLine.slice(0, 97).trimEnd()}...`;
 }
@@ -277,10 +280,7 @@ function findOptionParam(
   for (const params of paramGroups) {
     for (const param of params) {
       if (param.hidden) continue;
-      if (
-        param.opts.includes(token) ||
-        param.secondaryOpts.includes(token)
-      ) {
+      if (param.opts.includes(token) || param.secondaryOpts.includes(token)) {
         return param;
       }
     }
@@ -411,7 +411,9 @@ export async function completeCommandLine(
       return [
         {
           params: COMPLETION_EXTENSION_PARAMS,
-          helpMap: new Map(Object.entries(EXTENSION_OPTION_HELP.completion ?? {})),
+          helpMap: new Map(
+            Object.entries(EXTENSION_OPTION_HELP.completion ?? {}),
+          ),
         },
       ];
     }
@@ -485,16 +487,16 @@ export async function completeCommandLine(
     }
 
     if (spec !== null && treeNode?.commands && !leafCommand) {
-      const children = treeNode.commands;
+      const children: Record<string, TreeNode> = treeNode.commands;
       const target = resolveCommandAlias(rc, canonPath.join(" "), tok, (n) =>
         Object.prototype.hasOwnProperty.call(children, n),
       );
       if (!target) return [];
-      const nextNode = children[target];
+      const nextNode: TreeNode | undefined = children[target];
       if (!nextNode) return [];
       treeNode = nextNode;
       canonPath.push(target);
-      if (!treeNode.commands) {
+      if (!nextNode.commands) {
         const subKey = canonPath.slice(1).join(" ");
         leafCommand = spec.commands[subKey] ?? null;
       }
@@ -545,7 +547,10 @@ export async function completeCommandLine(
       ...Object.entries(rootSeq),
       ...Object.entries(rc.globalCommandAliases),
     ]) {
-      if (isValidRootCommand(index, target) && !isValidRootCommand(index, alias)) {
+      if (
+        isValidRootCommand(index, target) &&
+        !isValidRootCommand(index, alias)
+      ) {
         add(alias, `Alias for ${target}`);
       }
     }
@@ -581,7 +586,8 @@ export async function completeCommandLine(
   ]) {
     const targetNode = treeNode.commands[target];
     if (!targetNode || targetNode.hidden) continue;
-    if (Object.prototype.hasOwnProperty.call(treeNode.commands, alias)) continue;
+    if (Object.prototype.hasOwnProperty.call(treeNode.commands, alias))
+      continue;
     const targetKey = [...prefix, target].join(" ");
     const targetSpec = spec.groups[targetKey] ?? spec.commands[targetKey];
     if (targetSpec?.hidden) continue;

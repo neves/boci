@@ -1,21 +1,16 @@
 // Generic utility boundary (AGENTS.md): src/utils holds helpers reusable
 // outside boci, so it is a closed layer. A generic utility may depend only
-// on sibling helpers, Node/Bun built-ins and permitted general-purpose
-// packages (the runtime allowlist: jmespath). Dependencies on commands,
-// engine modules, the boci library (src/lib), embedded service data
-// (spec/), tests or tooling fail here, with the edge to move named.
-// `bun run verify` runs this script on every invocation, and
+// on sibling helpers and Node/Bun built-ins. Dependencies on third-party
+// packages, commands, engine modules, the boci library (src/lib), embedded
+// service data (spec/), tests or tooling fail here, with the edge to move
+// named. `bun run verify` runs this script on every invocation, and
 // test/unit/generic-utility-boundaries.test.ts validates it against
 // synthetic graphs. Project-wide dependency direction outside this layer
 // is deliberately not enforced here.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";
-import {
-  ALLOWED_RUNTIME_PACKAGE,
-  scanModuleLoads,
-  type SourceFile,
-} from "./runtime-dependencies.ts";
+import { scanModuleLoads, type SourceFile } from "./runtime-dependencies.ts";
 
 export type GenericUtilityOptions = {
   /** Package name for self-reference specifiers, e.g. "boci-cli/src/lib/x.ts". */
@@ -299,7 +294,6 @@ export function checkGenericUtilityBoundaries(
     }
     if (normalized === "bun" || BUILTINS.has(normalized)) return;
     const root = packageRoot(normalized);
-    if (root === ALLOWED_RUNTIME_PACKAGE) return;
     if (root === packageName) {
       // Self-reference resolves into this repository's own tree.
       const rest = normalized.slice(root.length).replace(/^\//, "");
@@ -310,7 +304,7 @@ export function checkGenericUtilityBoundaries(
       source,
       line,
       specifier,
-      `${label} loads package ${JSON.stringify(root)}, which is not a permitted general-purpose package (only "${ALLOWED_RUNTIME_PACKAGE}", built-ins and sibling helpers may load)`,
+      `${label} loads package ${JSON.stringify(root)}, which is not permitted (only built-ins and sibling helpers may load)`,
     );
   };
 
@@ -396,6 +390,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    "generic utility boundaries: src/utils depends only on sibling helpers, built-ins and permitted packages",
+    "generic utility boundaries: src/utils depends only on sibling helpers and built-ins",
   );
 }

@@ -55,6 +55,8 @@ test("generic utility boundary: every disallowed layer fails, including the prev
     ["../../../outside.ts", "outside"],
     ["left-pad", "package"],
     ["oci-common", "package"],
+    ["jmespath", "package"],
+    ["jmespath/search", "package"],
     ["https://example.invalid/module.ts", "remote"],
     ["/tmp/module.ts", "absolute"],
   ];
@@ -71,7 +73,7 @@ test("generic utility boundary: every disallowed layer fails, including the prev
   }
 });
 
-test("generic utility boundary: sibling helpers, built-ins and permitted packages pass", () => {
+test("generic utility boundary: sibling helpers and built-ins pass", () => {
   const text = [
     `import { a } from "./a.ts";`,
     `import { b } from "./sub";`,
@@ -81,8 +83,6 @@ test("generic utility boundary: sibling helpers, built-ins and permitted package
     `import { join } from "path";`,
     `import { $ } from "bun";`,
     `import { Database } from "bun:sqlite";`,
-    `import jmespath from "jmespath";`,
-    `import search from "jmespath/search";`,
     `export { a } from "./a.ts";`,
     `const lazy = await import("./lazy.ts");`,
     // Examples in comments and strings are not dependencies.

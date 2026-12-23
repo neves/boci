@@ -31,14 +31,19 @@
 // decrementing its entry in the same change, by hand or with
 // `bun scripts/comment-policy.ts --prune-baseline`, which only shrinks
 // the inventory (deleting the file when none remain).
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  collectTreeFiles,
+  compareStrings,
+  isRecord,
+  normalizePath,
+  parseBaselineEnvelope,
+  pruneBaseline,
+  runRatchetCli,
+  serializeBaseline,
+  validateBaselineShape,
+} from "./ratchet-baseline-lib.ts";
 import {
   scanSourceComments,
   type SourceComment,
@@ -130,20 +135,6 @@ type CommentGroup = {
   standalone: boolean;
   text: string;
 };
-
-function normalizePath(path: string): string {
-  const segments: string[] = [];
-  for (const segment of path.replaceAll("\\", "/").split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") segments.pop();
-    else segments.push(segment);
-  }
-  return segments.join("/");
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
 
 function collapse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
@@ -384,32 +375,17 @@ export function inventoryCommentBaseline(
 }
 
 function baselineShapeViolations(baseline: CommentBaselineEntry[]): string[] {
-  const violations: string[] = [];
-  let previous: CommentBaselineEntry | undefined;
-  for (const entry of baseline) {
-    const label = `${BASELINE_RELATIVE_PATH}: entry ${JSON.stringify(entry)}`;
-    if (!Number.isInteger(entry.count) || entry.count < 1) {
-      violations.push(`${label} must have a positive integer count`);
-    }
-    if (
-      entry.path !== normalizePath(entry.path) ||
-      entry.path.startsWith("../") ||
-      entry.path === ""
-    ) {
-      violations.push(`${label} must have a normalized relative path`);
-    }
-    if (entry.comment === "" || entry.comment !== collapse(entry.comment)) {
-      violations.push(`${label} must record normalized comment content`);
-    }
-    if (previous && compareEntries(previous, entry) >= 0) {
-      violations.push(
-        `${BASELINE_RELATIVE_PATH}: entries must be sorted by path and ` +
-          `comment with no duplicates (out of order at ${entry.path})`,
-      );
-    }
-    previous = entry;
-  }
-  return violations;
+  return validateBaselineShape(baseline, {
+    baselinePath: BASELINE_RELATIVE_PATH,
+    compareEntries,
+    formatOutOfOrder: (entry) =>
+      `${BASELINE_RELATIVE_PATH}: entries must be sorted by path and ` +
+      `comment with no duplicates (out of order at ${entry.path})`,
+    validateEntry: (entry, label) =>
+      entry.comment === "" || entry.comment !== collapse(entry.comment)
+        ? [`${label} must record normalized comment content`]
+        : [],
+  });
 }
 
 /**
@@ -473,97 +449,42 @@ export function checkCommentPolicy(
   return violations;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Parses and shape-checks the checked-in baseline. Throws on bad input. */
 export function parseCommentBaseline(text: string): {
   note?: string;
   entries: CommentBaselineEntry[];
 } {
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: must be a JSON object`);
-  }
-  for (const key of Object.keys(parsed)) {
-    if (!["version", "note", "entries"].includes(key)) {
-      throw new Error(`${BASELINE_RELATIVE_PATH}: unknown field "${key}"`);
-    }
-  }
-  if (parsed.version !== 1) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: version must be 1`);
-  }
-  if (parsed.note !== undefined && typeof parsed.note !== "string") {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: note must be a string`);
-  }
-  if (!Array.isArray(parsed.entries)) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: entries must be an array`);
-  }
-  const entries: CommentBaselineEntry[] = [];
-  for (const raw of parsed.entries) {
-    if (!isRecord(raw)) {
-      throw new Error(
-        `${BASELINE_RELATIVE_PATH}: every entry must be an object`,
-      );
-    }
-    for (const key of Object.keys(raw)) {
-      if (!["path", "comment", "count"].includes(key)) {
+  return parseBaselineEnvelope(text, {
+    baselinePath: BASELINE_RELATIVE_PATH,
+    allowedEntryFields: ["path", "comment", "count"],
+    parseEntry: (raw) => {
+      if (
+        typeof raw.path !== "string" ||
+        typeof raw.comment !== "string" ||
+        typeof raw.count !== "number"
+      ) {
         throw new Error(
-          `${BASELINE_RELATIVE_PATH}: entry has unknown field "${key}"`,
+          `${BASELINE_RELATIVE_PATH}: entries need string path/comment and numeric count`,
         );
       }
-    }
-    if (
-      typeof raw.path !== "string" ||
-      typeof raw.comment !== "string" ||
-      typeof raw.count !== "number"
-    ) {
-      throw new Error(
-        `${BASELINE_RELATIVE_PATH}: entries need string path/comment and numeric count`,
-      );
-    }
-    entries.push({ path: raw.path, comment: raw.comment, count: raw.count });
-  }
-  const shape = baselineShapeViolations(entries);
-  if (shape.length > 0) throw new Error(shape.join("\n"));
-  return {
-    note: typeof parsed.note === "string" ? parsed.note : undefined,
-    entries,
-  };
+      return { path: raw.path, comment: raw.comment, count: raw.count };
+    },
+    validateShape: baselineShapeViolations,
+  });
 }
 
 export function serializeCommentBaseline(
   entries: CommentBaselineEntry[],
   note: string = BASELINE_NOTE,
 ): string {
-  return `${JSON.stringify({ version: 1, note, entries }, null, 2)}\n`;
+  return serializeBaseline(entries, note);
 }
 
-function collectTreeFiles(root: string): SourceFile[] {
-  const files: SourceFile[] = [];
-  const consider = (path: string) => {
-    if (!SOURCE_EXTENSIONS.some((ext) => path.toLowerCase().endsWith(ext))) {
-      return;
-    }
-    if (path.split("/").some((segment) => SKIP_SEGMENTS.has(segment))) return;
-    files.push({ path, text: readFileSync(join(root, path), "utf8") });
-  };
-  for (const dir of SCAN_DIRS) {
-    const abs = join(root, dir);
-    if (!existsSync(abs)) continue;
-    for (const rel of readdirSync(abs, { recursive: true })) {
-      consider(`${dir}/${String(rel).replaceAll("\\", "/")}`);
-    }
-  }
-  if (existsSync(root)) {
-    for (const rel of readdirSync(root)) {
-      consider(String(rel).replaceAll("\\", "/"));
-    }
-  }
-  files.sort((a, b) => compareStrings(a.path, b.path));
-  return files;
-}
+const TREE_OPTIONS = {
+  scanDirs: SCAN_DIRS,
+  extensions: SOURCE_EXTENSIONS,
+  skipSegments: SKIP_SEGMENTS,
+};
 
 /** ADR numbers and Parity case IDs present in the tree, read offline. */
 export function collectEvidenceRefs(root: string): EvidenceRefs {
@@ -601,7 +522,7 @@ export function checkCommentPolicyTree(root: string): {
   nonconforming: number;
   inventory: CommentBaselineEntry[];
 } {
-  const files = collectTreeFiles(root);
+  const files = collectTreeFiles(root, TREE_OPTIONS);
   let refs: EvidenceRefs;
   try {
     refs = collectEvidenceRefs(root);
@@ -656,63 +577,33 @@ export function checkCommentPolicyTree(root: string): {
  * stale occurrences removed.
  */
 export function pruneCommentBaseline(root: string): number {
-  const baselinePath = join(root, BASELINE_RELATIVE_PATH);
-  if (!existsSync(baselinePath)) return 0;
-  const baseline = parseCommentBaseline(readFileSync(baselinePath, "utf8"));
-  const actual = new Map(
-    inventoryCommentBaseline(
-      collectTreeFiles(root),
-      collectEvidenceRefs(root),
-    ).map((entry) => [entryKey(entry), entry.count]),
-  );
-  const kept = baseline.entries
-    .map((entry) => ({
-      ...entry,
-      count: Math.min(entry.count, actual.get(entryKey(entry)) ?? 0),
-    }))
-    .filter((entry) => entry.count > 0);
-  const removed =
-    baseline.entries.reduce((sum, e) => sum + e.count, 0) -
-    kept.reduce((sum, e) => sum + e.count, 0);
-  if (removed > 0) {
-    if (kept.length === 0) unlinkSync(baselinePath);
-    else {
-      writeFileSync(
-        baselinePath,
-        serializeCommentBaseline(kept, baseline.note),
-      );
-    }
-  }
-  return removed;
+  return pruneBaseline({
+    baselinePath: join(root, BASELINE_RELATIVE_PATH),
+    emptyPolicy: "unlink",
+    parseBaseline: parseCommentBaseline,
+    serializeBaseline: serializeCommentBaseline,
+    entryKey,
+    collectInventory: () =>
+      inventoryCommentBaseline(
+        collectTreeFiles(root, TREE_OPTIONS),
+        collectEvidenceRefs(root),
+      ),
+  }).removed;
 }
 
 if (import.meta.main) {
   const root = join(import.meta.dir, "..");
-  const args = Bun.argv.slice(2);
-  const prune = args.includes("--prune-baseline");
-  const unknown = args.filter((arg) => arg !== "--prune-baseline");
-  if (unknown.length > 0) {
-    console.error(
-      `comment-policy: unknown argument(s) ${unknown.join(", ")} — usage: bun scripts/comment-policy.ts [--prune-baseline]`,
-    );
-    process.exit(2);
-  }
-  if (prune) {
-    const removed = pruneCommentBaseline(root);
-    console.log(
-      `comment-policy: pruned ${removed} stale baseline occurrence(s)`,
-    );
-  }
-  const { violations, scannedFiles, nonconforming } =
-    checkCommentPolicyTree(root);
-  for (const violation of violations) console.error(violation);
-  if (violations.length > 0) {
-    console.error(
-      `comment-policy: ${violations.length} violation(s) — new implementation comments need checkable evidence; see ${BASELINE_RELATIVE_PATH}`,
-    );
-    process.exit(1);
-  }
-  console.log(
-    `comment-policy: ${nonconforming} reviewed legacy comment(s) match the baseline across ${scannedFiles} scanned file(s); no new unsupported prose`,
-  );
+  runRatchetCli({
+    label: "comment-policy",
+    scriptPath: "scripts/comment-policy.ts",
+    onPrune: () => {
+      const removed = pruneCommentBaseline(root);
+      return `comment-policy: pruned ${removed} stale baseline occurrence(s)`;
+    },
+    check: () => checkCommentPolicyTree(root),
+    formatFailure: (count) =>
+      `comment-policy: ${count} violation(s) — new implementation comments need checkable evidence; see ${BASELINE_RELATIVE_PATH}`,
+    formatSuccess: ({ nonconforming, scannedFiles }) =>
+      `comment-policy: ${nonconforming} reviewed legacy comment(s) match the baseline across ${scannedFiles} scanned file(s); no new unsupported prose`,
+  });
 }

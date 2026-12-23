@@ -1,11 +1,5 @@
 // Reference: services/container_engine/src/oci_cli_container_engine/containerengine_cli_extended.py:607 (76 lines)
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { expandUser } from "../../core/config.ts";
 import { printResult } from "../../core/output.ts";
@@ -18,7 +12,9 @@ import {
   outputOptions,
   sdkCommand,
 } from "../../lib/custom-command.ts";
+import { ensureDirectory } from "../../lib/ensureDirectory.ts";
 import { Exit, type Invocation } from "../../lib/io.ts";
+import { writeSecretFileSync } from "../../lib/secretFile.ts";
 import { dumpYaml } from "../../utils/dumpYaml.ts";
 
 const DEFAULT_KUBECONFIG_LOCATION = "~/.kube/config";
@@ -147,7 +143,7 @@ function mergeKubeconfig(
   diskPath: string,
 ): void {
   if (statSync(diskPath).size === 0) {
-    writeFileSync(diskPath, newKubeconfig, "utf8");
+    writeSecretFileSync(diskPath, newKubeconfig);
     return;
   }
   const existingText = readFileSync(diskPath, "utf8");
@@ -162,7 +158,7 @@ function mergeKubeconfig(
     return;
   }
   if (!isRecord(existingYaml) || !isRecord(newYaml)) {
-    writeFileSync(diskPath, dumpYaml(existingYaml), "utf8");
+    writeSecretFileSync(diskPath, dumpYaml(existingYaml));
     return;
   }
   for (const key of KUBECONFIG_ROOT_KEYS) {
@@ -171,7 +167,7 @@ function mergeKubeconfig(
   mergeKubeconfigSection(existingYaml, newYaml, "clusters");
   mergeKubeconfigSection(existingYaml, newYaml, "contexts");
   mergeKubeconfigSection(existingYaml, newYaml, "users");
-  writeFileSync(diskPath, dumpYaml(existingYaml), "utf8");
+  writeSecretFileSync(diskPath, dumpYaml(existingYaml));
 }
 
 export async function runCeClusterCreateKubeconfig(
@@ -244,8 +240,8 @@ export async function runCeClusterCreateKubeconfig(
   const diskPath = resolve(ctx.io.cwd, file);
   if (ctx.values.overwrite === true || !isRegularFile(diskPath)) {
     const dir = dirname(diskPath);
-    if (dir && !existsSync(dir)) mkdirSync(dir, { recursive: true });
-    writeFileSync(diskPath, newKubeconfig, "utf8");
+    if (dir && !existsSync(dir)) ensureDirectory(dir);
+    writeSecretFileSync(diskPath, newKubeconfig);
     ctx.io.out(`New config written to the Kubeconfig file ${file}\n`);
     return;
   }

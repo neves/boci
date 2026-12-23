@@ -6,12 +6,13 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmdirSync,
   statSync,
   unlinkSync,
   utimesSync,
 } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { expandUser } from "../../core/config.ts";
 import {
   checkDirectoryReadable,
@@ -40,10 +41,10 @@ import {
   formatBulkProgressLabel,
   guessContentTypeOptional,
   normalizeStringArray,
-  pyDirname,
   pyPathJoin,
   readEncryptionKeyHeaders,
   readPartFromFile,
+  resolveContainedDownloadPath,
   resolveMultipartPartSize,
   resolveOsNamespace,
   stripQuery,
@@ -831,6 +832,7 @@ export async function runOsObjectSync(
       );
     }
   }
+  const canonicalDestDir = realpathSync(resolvedDestDir);
 
   const sseHeaders =
     typeof values.encryption_key_file === "string"
@@ -964,6 +966,25 @@ export async function runOsObjectSync(
         const fullFilePath = pyPathJoin(expandedDirectory, relativeName);
         if (!shouldInclude(fullFilePath)) continue;
 
+        if (prefix !== undefined && rawName === prefix && relativeName === "") {
+          skippedObjects.push(rawName);
+          downloadSkipped.add(fullFilePath);
+          continue;
+        }
+
+        let resolvedFilePath: string;
+        try {
+          resolvedFilePath = resolveContainedDownloadPath(
+            canonicalDestDir,
+            relativeName,
+          );
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          downloadFailures[rawName] = message;
+          if (dryRun || debug) io.err(`${message}\n`);
+          continue;
+        }
+
         const archivalState =
           typeof obj.archivalState === "string" ? obj.archivalState : undefined;
         if (archivalState && archivalState.toLowerCase() !== "restored") {
@@ -980,7 +1001,6 @@ export async function runOsObjectSync(
           typeof obj.size === "number" && Number.isFinite(obj.size)
             ? obj.size
             : undefined;
-        const resolvedFilePath = resolve(io.cwd, fullFilePath);
 
         if (existsSync(resolvedFilePath)) {
           if (statSync(resolvedFilePath).isDirectory()) {
@@ -1018,12 +1038,11 @@ export async function runOsObjectSync(
         }
       } else {
         for (const obj of toDownload) {
-          const dirForFile = pyDirname(obj.fullFilePath);
-          if (dirForFile) {
-            const resolvedDirForFile = resolve(io.cwd, dirForFile);
-            if (!existsSync(resolvedDirForFile)) {
-              mkdirSync(resolvedDirForFile, { recursive: true });
-            }
+          const resolvedDirForFile = obj.objectName.endsWith("/")
+            ? obj.resolvedFilePath
+            : dirname(obj.resolvedFilePath);
+          if (resolvedDirForFile && !existsSync(resolvedDirForFile)) {
+            mkdirSync(resolvedDirForFile, { recursive: true });
           }
           const p = downloadOneObject(obj);
           inFlight.add(p);
@@ -1111,7 +1130,12 @@ export async function runOsObjectSync(
     }
   }
 
-  if (dryRun) return;
+  if (dryRun) {
+    if (Object.keys(downloadFailures).length > 0) {
+      throw new Exit(1);
+    }
+    return;
+  }
 
   if (outputFormat === "table") {
     const rows: Record<string, unknown>[] = [];

@@ -509,4 +509,180 @@ describe("os object sync", () => {
     };
     expect(Object.keys(parsed["uploaded-objects"]).length).toBe(6);
   });
+
+  test("dest-dir rejects traversal, double-slash, backslash, empty, and symlink escapes without writing or updating mtimes outside root", async () => {
+    await using sb = await createSandbox();
+    const realDestDir = join(sb.home, "real-dest");
+    const destDir = join(sb.home, "dest-link");
+    const outsideDir = join(sb.home, "outside");
+    mkdirSync(realDestDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    symlinkSync(realDestDir, destDir);
+
+    const outsideExisting = join(outsideDir, "existing.txt");
+    writeFileSync(outsideExisting, "original");
+    const originalSec = 1600000000;
+    utimesSync(outsideExisting, originalSec, originalSec);
+
+    const siblingExisting = join(sb.home, "sibling.txt");
+    writeFileSync(siblingExisting, "sibling");
+    utimesSync(siblingExisting, originalSec, originalSec);
+
+    symlinkSync(outsideDir, join(realDestDir, "sym-dir"));
+    symlinkSync(outsideExisting, join(realDestDir, "sym-file.txt"));
+    symlinkSync(
+      join(outsideDir, "dangling-out.txt"),
+      join(realDestDir, "dangling.txt"),
+    );
+
+    const outsideAbsTarget = join(outsideDir, "canary-sync-abs.txt");
+    const remoteTime = "2026-10-21T07:28:00Z";
+    const objects = [
+      { name: "../canary-sync-rel.txt", size: 7, timeModified: remoteTime },
+      { name: "../sibling.txt", size: 7, timeModified: remoteTime },
+      {
+        name: "a/../../canary-sync-nested.txt",
+        size: 7,
+        timeModified: remoteTime,
+      },
+      {
+        name: `//${outsideAbsTarget.replace(/^\/+/, "")}`,
+        size: 7,
+        timeModified: remoteTime,
+      },
+      { name: "..\\canary-sync-win.txt", size: 7, timeModified: remoteTime },
+      { name: "", size: 7, timeModified: remoteTime },
+      {
+        name: "sym-dir/canary-sync-sym.txt",
+        size: 7,
+        timeModified: remoteTime,
+      },
+      { name: "sym-file.txt", size: 7, timeModified: remoteTime },
+      { name: "dangling.txt", size: 7, timeModified: remoteTime },
+      { name: "/single-slash.txt", size: 7, timeModified: remoteTime },
+      { name: "safe/ok.txt", size: 7, timeModified: remoteTime },
+    ];
+    const fetchedPaths: string[] = [];
+
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        const url = new URL(req.url);
+        if (req.method === "GET" && url.pathname === "/n/myns/b/mybucket/o") {
+          return Response.json({ objects });
+        }
+        if (req.method === "GET" && url.pathname.includes("/o/")) {
+          const name = decodeURIComponent(url.pathname.split("/o/")[1] ?? "");
+          fetchedPaths.push(name);
+          return new Response("payload", { status: 200 });
+        }
+        return new Response("unexpected", { status: 404 });
+      },
+    });
+
+    let dryOut = "";
+    let dryErr = "";
+    const dryCode = await run({
+      argv: [
+        "--endpoint",
+        `http://127.0.0.1:${server.port}`,
+        "--no-retry",
+        "os",
+        "object",
+        "sync",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--dest-dir",
+        destDir,
+        "--dry-run",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (s) => {
+        dryOut += s;
+      },
+      err: (s) => {
+        dryErr += s;
+      },
+      isTTY: () => false,
+      columns: () => 80,
+    });
+    expect(dryCode).toBe(1);
+    expect(dryOut).toBe(
+      "Downloading object: /single-slash.txt\nDownloading object: safe/ok.txt\n",
+    );
+    expect(dryErr).toContain("Refusing to write object");
+    expect(fetchedPaths).toEqual([]);
+
+    let stdout = "";
+    const code = await run({
+      argv: [
+        "--endpoint",
+        `http://127.0.0.1:${server.port}`,
+        "--no-retry",
+        "os",
+        "object",
+        "sync",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--dest-dir",
+        destDir,
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (s) => {
+        stdout += s;
+      },
+      err: () => {},
+      isTTY: () => false,
+      columns: () => 80,
+    });
+    expect(code).toBe(1);
+    const parsed = JSON.parse(stdout.trim()) as {
+      "downloaded-objects": string[];
+      "download-failures": Record<string, string>;
+    };
+    expect(parsed["downloaded-objects"].sort()).toEqual([
+      "/single-slash.txt",
+      "safe/ok.txt",
+    ]);
+    expect(Object.keys(parsed["download-failures"]).sort()).toEqual(
+      [
+        "",
+        "../canary-sync-rel.txt",
+        "../sibling.txt",
+        "..\\canary-sync-win.txt",
+        `//${outsideAbsTarget.replace(/^\/+/, "")}`,
+        "a/../../canary-sync-nested.txt",
+        "dangling.txt",
+        "sym-dir/canary-sync-sym.txt",
+        "sym-file.txt",
+      ].sort(),
+    );
+    expect(fetchedPaths.sort()).toEqual(["/single-slash.txt", "safe/ok.txt"]);
+    expect(readFileSync(join(realDestDir, "safe", "ok.txt"), "utf8")).toBe(
+      "payload",
+    );
+    expect(readFileSync(join(realDestDir, "single-slash.txt"), "utf8")).toBe(
+      "payload",
+    );
+    expect(existsSync(join(sb.home, "canary-sync-rel.txt"))).toBe(false);
+    expect(existsSync(join(sb.home, "canary-sync-nested.txt"))).toBe(false);
+    expect(existsSync(outsideAbsTarget)).toBe(false);
+    expect(existsSync(join(outsideDir, "canary-sync-sym.txt"))).toBe(false);
+    expect(existsSync(join(outsideDir, "dangling-out.txt"))).toBe(false);
+    expect(readFileSync(outsideExisting, "utf8")).toBe("original");
+    expect(Math.trunc(statSync(outsideExisting).mtimeMs / 1000)).toBe(
+      originalSec,
+    );
+    expect(readFileSync(siblingExisting, "utf8")).toBe("sibling");
+    expect(Math.trunc(statSync(siblingExisting).mtimeMs / 1000)).toBe(
+      originalSec,
+    );
+  });
 });

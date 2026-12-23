@@ -1,8 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { run } from "../../src/core/cli.ts";
-import { buildBulkDownloadFilter, pyDirname } from "../../src/commands/os.ts";
+import {
+  buildBulkDownloadFilter,
+  pyDirname,
+  resolveContainedDownloadPath,
+} from "../../src/commands/os.ts";
 import { setPosixMode } from "../../src/lib/posixMode.ts";
 import { createSandbox } from "../harness/sandbox.ts";
 
@@ -476,5 +488,207 @@ describe("os object bulk-download", () => {
     expect(parsed["download-failures"]["ghost.txt"]).toBe(
       "Cannot download object as it does not exist",
     );
+  });
+
+  test("resolveContainedDownloadPath allows contained paths and symlinked roots while rejecting traversal and symlink escapes", async () => {
+    await using sb = await createSandbox();
+    const realRoot = join(sb.home, "real-root");
+    const linkRoot = join(sb.home, "link-root");
+    const outsideDir = join(sb.home, "outside");
+    mkdirSync(realRoot, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    symlinkSync(realRoot, linkRoot);
+
+    const outsideFile = join(outsideDir, "secret.txt");
+    writeFileSync(outsideFile, "untouched");
+    symlinkSync(outsideDir, join(realRoot, "sym-dir"));
+    symlinkSync(outsideFile, join(realRoot, "sym-file.txt"));
+    symlinkSync(
+      join(outsideDir, "dangling-target.txt"),
+      join(realRoot, "dangling.txt"),
+    );
+
+    const canonicalRoot = realpathSync(realRoot);
+    expect(resolveContainedDownloadPath(realRoot, "dir/subdir/file.txt")).toBe(
+      join(canonicalRoot, "dir", "subdir", "file.txt"),
+    );
+    expect(resolveContainedDownloadPath(realRoot, "subdir/")).toBe(
+      join(canonicalRoot, "subdir"),
+    );
+    expect(resolveContainedDownloadPath(realRoot, "a..b.txt")).toBe(
+      join(canonicalRoot, "a..b.txt"),
+    );
+    expect(resolveContainedDownloadPath(realRoot, "..hidden")).toBe(
+      join(canonicalRoot, "..hidden"),
+    );
+    expect(resolveContainedDownloadPath(linkRoot, "nested/ok.txt")).toBe(
+      join(canonicalRoot, "nested", "ok.txt"),
+    );
+
+    const invalidCases = [
+      "../escape.txt",
+      "a/../../escape.txt",
+      "/tmp/escape.txt",
+      "..\\escape.txt",
+      "a\\..\\..\\escape.txt",
+      "C:\\escape.txt",
+      "",
+      ".",
+      "bad\0name.txt",
+      "sym-dir/escape.txt",
+      "sym-dir/nested/escape.txt",
+      "sym-file.txt",
+      "dangling.txt",
+    ];
+    for (const candidate of invalidCases) {
+      expect(() => resolveContainedDownloadPath(realRoot, candidate)).toThrow();
+    }
+  });
+
+  test("rejects traversal, double-slash, backslash, empty, and symlink escape object names in download and dry-run", async () => {
+    await using sb = await createSandbox();
+    const realDlDir = join(sb.home, "real-dl");
+    const dlDir = join(sb.home, "dl-link");
+    const outsideDir = join(sb.home, "outside");
+    mkdirSync(realDlDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    symlinkSync(realDlDir, dlDir);
+
+    const outsideExisting = join(outsideDir, "existing.txt");
+    writeFileSync(outsideExisting, "original");
+    symlinkSync(outsideDir, join(realDlDir, "sym-dir"));
+    symlinkSync(outsideExisting, join(realDlDir, "sym-file.txt"));
+    symlinkSync(
+      join(outsideDir, "dangling-out.txt"),
+      join(realDlDir, "dangling.txt"),
+    );
+
+    const outsideAbsTarget = join(outsideDir, "canary-abs.txt");
+    const objects = [
+      { name: "../canary-rel.txt", size: 7 },
+      { name: "a/../../canary-nested.txt", size: 7 },
+      { name: `//${outsideAbsTarget.replace(/^\/+/, "")}`, size: 7 },
+      { name: "..\\canary-win.txt", size: 7 },
+      { name: "", size: 7 },
+      { name: "sym-dir/canary-sym.txt", size: 7 },
+      { name: "sym-file.txt", size: 7 },
+      { name: "dangling.txt", size: 7 },
+      { name: "/single-slash.txt", size: 6 },
+      { name: "safe/ok.txt", size: 6 },
+    ];
+    const fetchedPaths: string[] = [];
+
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        const url = new URL(req.url);
+        if (req.method === "GET" && url.pathname === "/n/myns/b/mybucket/o") {
+          return Response.json({ objects });
+        }
+        if (req.method === "GET" && url.pathname.includes("/o/")) {
+          const name = decodeURIComponent(url.pathname.split("/o/")[1] ?? "");
+          fetchedPaths.push(name);
+          return new Response("payload", { status: 200 });
+        }
+        return new Response("unexpected", { status: 404 });
+      },
+    });
+
+    let dryOut = "";
+    let dryErr = "";
+    const dryCode = await run({
+      argv: [
+        "--endpoint",
+        `http://127.0.0.1:${server.port}`,
+        "--no-retry",
+        "os",
+        "object",
+        "bulk-download",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--download-dir",
+        dlDir,
+        "--overwrite",
+        "--dry-run",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (s) => {
+        dryOut += s;
+      },
+      err: (s) => {
+        dryErr += s;
+      },
+      isTTY: () => false,
+      columns: () => 80,
+    });
+    expect(dryCode).toBe(1);
+    expect(dryOut).toBe("/single-slash.txt\nsafe/ok.txt\n");
+    expect(dryErr).toContain("Refusing to write object");
+    expect(fetchedPaths).toEqual([]);
+
+    let stdout = "";
+    const code = await run({
+      argv: [
+        "--endpoint",
+        `http://127.0.0.1:${server.port}`,
+        "--no-retry",
+        "os",
+        "object",
+        "bulk-download",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--download-dir",
+        dlDir,
+        "--overwrite",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (s) => {
+        stdout += s;
+      },
+      err: () => {},
+      isTTY: () => false,
+      columns: () => 80,
+    });
+    expect(code).toBe(1);
+    const parsed = JSON.parse(stdout.trim()) as {
+      "downloaded-objects": string[];
+      "download-failures": Record<string, string>;
+    };
+    expect(parsed["downloaded-objects"].sort()).toEqual([
+      "/single-slash.txt",
+      "safe/ok.txt",
+    ]);
+    expect(Object.keys(parsed["download-failures"]).sort()).toEqual(
+      [
+        "",
+        "../canary-rel.txt",
+        "..\\canary-win.txt",
+        `//${outsideAbsTarget.replace(/^\/+/, "")}`,
+        "a/../../canary-nested.txt",
+        "dangling.txt",
+        "sym-dir/canary-sym.txt",
+        "sym-file.txt",
+      ].sort(),
+    );
+    expect(fetchedPaths.sort()).toEqual(["/single-slash.txt", "safe/ok.txt"]);
+    expect(readFileSync(join(realDlDir, "safe", "ok.txt"), "utf8")).toBe(
+      "payload",
+    );
+    expect(readFileSync(join(realDlDir, "single-slash.txt"), "utf8")).toBe(
+      "payload",
+    );
+    expect(existsSync(join(sb.home, "canary-rel.txt"))).toBe(false);
+    expect(existsSync(join(sb.home, "canary-nested.txt"))).toBe(false);
+    expect(existsSync(outsideAbsTarget)).toBe(false);
+    expect(existsSync(join(outsideDir, "canary-sym.txt"))).toBe(false);
+    expect(existsSync(join(outsideDir, "dangling-out.txt"))).toBe(false);
+    expect(readFileSync(outsideExisting, "utf8")).toBe("original");
   });
 });

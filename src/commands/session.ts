@@ -43,6 +43,10 @@ import type { Rc } from "../core/rc.ts";
 import { readConfigFile } from "../utils/configFile.ts";
 import { normalizePosixPath } from "../utils/posixPath.ts";
 import {
+  SESSION_PROFILE_NAME_PATTERN,
+  validateSessionProfileName,
+} from "./session/profile.ts";
+import {
   DEFAULT_KEY_NAME,
   DEFAULT_PROFILE_NAME,
   PRIVATE_KEY_FILENAME_SUFFIX,
@@ -640,28 +644,6 @@ export async function runSessionExport(
 
   writeZipFile(resolvedZipPath, [...archiveEntries.values()]);
   io.err(`Export file written to: ${normalizePosixPath(resolvedZipPath)}\n`);
-}
-
-const SESSION_PROFILE_NAME_PATTERN = /^[A-Za-z0-9._\-@]+$/;
-
-/** Port of `cli_session.validate_profile_name` under `@cli_util.wrap_exceptions`. */
-function validateSessionProfileName(io: Invocation, profileName: string): void {
-  if (!profileName) {
-    io.err("UsageError: Profile name must be a non-empty string.\n");
-    throw new Exit(1);
-  }
-  if (!SESSION_PROFILE_NAME_PATTERN.test(profileName)) {
-    io.err(
-      `UsageError: Invalid profile name '${profileName}'. Profile names may only contain letters, numbers, '.', '_', '-', or '@'.\n`,
-    );
-    throw new Exit(1);
-  }
-  if (profileName === "." || profileName === "..") {
-    io.err(
-      `UsageError: Invalid profile name '${profileName}': Profile name cannot be '.' or '..'.\n`,
-    );
-    throw new Exit(1);
-  }
 }
 
 /** Port of `click.prompt(text)` (no default) under `@cli_util.wrap_exceptions`. */

@@ -1,5 +1,5 @@
-// Runtime dependency allowlist (ADR 0002): jmespath is the only package
-// production code may load; there is no OCI SDK. `bun run verify` runs this
+// Runtime dependency policy (ADR 0002): production code may load zero
+// third-party packages; there is no OCI SDK. `bun run verify` runs this
 // script on every invocation, and test/unit/runtime-dependencies.test.ts
 // validates the scanner against syntax fixtures.
 //
@@ -10,8 +10,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";
-
-export const ALLOWED_RUNTIME_PACKAGE = "jmespath";
 
 export type ModuleLoadKind =
   "import" | "export" | "dynamic-import" | "require" | "resolve";
@@ -57,8 +55,8 @@ function isOciSdkPackage(root: string): boolean {
 
 function disallowedPackage(root: string): string {
   return isOciSdkPackage(root)
-    ? `the OCI SDK is forbidden at runtime (ADR 0002) and "${ALLOWED_RUNTIME_PACKAGE}" is the only permitted runtime package`
-    : `"${ALLOWED_RUNTIME_PACKAGE}" is the only permitted runtime package (ADR 0002)`;
+    ? "the OCI SDK is forbidden at runtime (ADR 0002) and no third-party runtime packages are permitted"
+    : "no third-party runtime packages are permitted (ADR 0002)";
 }
 
 /**
@@ -84,19 +82,10 @@ export function checkRuntimeManifest(manifest: unknown): string[] {
       );
       continue;
     }
-    for (const [name, spec] of Object.entries(declared)) {
-      if (name !== ALLOWED_RUNTIME_PACKAGE) {
-        violations.push(
-          `package.json: ${field} declares "${name}" — ${disallowedPackage(name)}; move tooling to devDependencies or remove it`,
-        );
-      } else if (typeof spec !== "string" || spec.includes(":")) {
-        // npm:/file:/link:/workspace:/catalog:/git specs can alias another
-        // package behind the allowlisted name; only a plain registry range
-        // or dist-tag (which contains no colon) is verifiable offline.
-        violations.push(
-          `package.json: ${field} declares "${name}" with specifier ${JSON.stringify(spec)} — only a plain registry version range is permitted, so the allowlisted name cannot alias another package`,
-        );
-      }
+    for (const name of Object.keys(declared)) {
+      violations.push(
+        `package.json: ${field} declares "${name}" — ${disallowedPackage(name)}; move tooling to devDependencies or remove it`,
+      );
     }
   }
   for (const field of ["bundledDependencies", "bundleDependencies"] as const) {
@@ -114,35 +103,9 @@ export function checkRuntimeManifest(manifest: unknown): string[] {
       continue;
     }
     for (const name of names) {
-      if (name !== ALLOWED_RUNTIME_PACKAGE) {
-        violations.push(
-          `package.json: ${field} lists "${String(name)}" — ${disallowedPackage(String(name))}`,
-        );
-      }
-    }
-  }
-  // An override that retargets the allowlisted package can alias it to
-  // another package; overrides of development tooling are out of scope.
-  const overrideMaps: [string, unknown][] = [
-    ["overrides", manifest.overrides],
-    ["resolutions", manifest.resolutions],
-    [
-      "pnpm.overrides",
-      isRecord(manifest.pnpm) ? manifest.pnpm.overrides : undefined,
-    ],
-  ];
-  for (const [field, overrides] of overrideMaps) {
-    if (!isRecord(overrides)) continue;
-    for (const [name, spec] of Object.entries(overrides)) {
-      if (
-        packageRoot(name) === ALLOWED_RUNTIME_PACKAGE &&
-        typeof spec === "string" &&
-        spec.includes(":")
-      ) {
-        violations.push(
-          `package.json: ${field} retargets "${name}" to ${JSON.stringify(spec)} — only a plain registry version range is permitted for the allowlisted package`,
-        );
-      }
+      violations.push(
+        `package.json: ${field} lists "${String(name)}" — ${disallowedPackage(String(name))}`,
+      );
     }
   }
   // Subpath imports (#...) resolve through this mapping, so its targets are
@@ -212,7 +175,6 @@ function specifierProblem(
   }
   if (BUILTINS.has(specifier)) return undefined; // bare built-in, e.g. "fs"
   const root = packageRoot(specifier);
-  if (root === ALLOWED_RUNTIME_PACKAGE) return undefined;
   if (context.packageName && root === context.packageName) {
     return undefined; // self-reference to this package's own tree
   }
@@ -754,6 +716,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `runtime dependencies: only "${ALLOWED_RUNTIME_PACKAGE}" may load at runtime; manifest and src/ are clean`,
+    "runtime dependencies: no third-party packages may load at runtime; manifest and src/ are clean",
   );
 }

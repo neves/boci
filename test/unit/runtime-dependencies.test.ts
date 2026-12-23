@@ -12,11 +12,10 @@ import {
 const root = join(import.meta.dir, "..", "..");
 const cleanManifest = {
   name: "boci-cli",
-  dependencies: { jmespath: "^0.16.0" },
   devDependencies: { "@types/bun": "latest" },
 };
 
-test("runtime dependencies: a second runtime package and an OCI SDK import each fail independently", () => {
+test("runtime dependencies: any runtime package including jmespath and an OCI SDK import each fail independently", () => {
   // Synthetic manifest: the extra package is flagged even though the source is clean.
   const manifestViolations = checkRuntimeDependencies({
     manifest: {
@@ -25,11 +24,12 @@ test("runtime dependencies: a second runtime package and an OCI SDK import each 
     },
     files: [{ path: "src/main.ts", text: `import "./core/cli.ts";\n` }],
   });
-  expect(manifestViolations).toHaveLength(1);
+  expect(manifestViolations).toHaveLength(2);
   expect(manifestViolations[0]).toContain("package.json");
   expect(manifestViolations[0]).toContain("dependencies");
-  expect(manifestViolations[0]).toContain('"left-pad"');
-  expect(manifestViolations[0]).toContain("jmespath");
+  expect(manifestViolations[0]).toContain('"jmespath"');
+  expect(manifestViolations[0]).toContain("ADR 0002");
+  expect(manifestViolations[1]).toContain('"left-pad"');
 
   // Synthetic source: an SDK subpackage import is flagged even when the SDK is
   // legitimately present as a development dependency.
@@ -41,58 +41,56 @@ test("runtime dependencies: a second runtime package and an OCI SDK import each 
     files: [
       {
         path: "src/commands/example.ts",
-        text: `import { Region } from "oci-common/lib/region";\n`,
+        text: [
+          `import { Region } from "oci-common/lib/region";`,
+          `import jmespath from "jmespath";`,
+          `import search from "jmespath/search";`,
+          ``,
+        ].join("\n"),
       },
     ],
   });
-  expect(sourceViolations).toHaveLength(1);
+  expect(sourceViolations).toHaveLength(3);
   expect(sourceViolations[0]).toContain("src/commands/example.ts:1");
   expect(sourceViolations[0]).toContain('"oci-common"');
   expect(sourceViolations[0]).toContain("oci-common/lib/region");
   expect(sourceViolations[0]).toContain("OCI SDK");
+  expect(sourceViolations[1]).toContain("src/commands/example.ts:2");
+  expect(sourceViolations[1]).toContain('"jmespath"');
+  expect(sourceViolations[2]).toContain("src/commands/example.ts:3");
+  expect(sourceViolations[2]).toContain('"jmespath"');
 });
 
 test("runtime dependencies: optional, peer and bundled declarations cannot smuggle runtime packages", () => {
   for (const field of ["optionalDependencies", "peerDependencies"] as const) {
     const violations = checkRuntimeManifest({
       ...cleanManifest,
-      [field]: { "oci-sdk": "^2.0.0" },
+      [field]: { "oci-sdk": "^2.0.0", jmespath: "^0.16.0" },
     });
-    expect(violations).toHaveLength(1);
+    expect(violations).toHaveLength(2);
     expect(violations[0]).toContain(field);
     expect(violations[0]).toContain('"oci-sdk"');
+    expect(violations[1]).toContain(field);
+    expect(violations[1]).toContain('"jmespath"');
   }
   for (const bundled of [["jmespath", "oci-sdk"], { "oci-sdk": true }]) {
     const violations = checkRuntimeManifest({
       ...cleanManifest,
       bundledDependencies: bundled,
     });
-    expect(violations).toHaveLength(1);
+    expect(violations).toHaveLength(Array.isArray(bundled) ? 2 : 1);
     expect(violations[0]).toContain("bundledDependencies");
-    expect(violations[0]).toContain('"oci-sdk"');
   }
-  // The allowlisted package may be declared in any runtime scope, and
-  // unrelated development tooling stays in its own scope.
   expect(
     checkRuntimeManifest({
       name: "boci-cli",
-      dependencies: { jmespath: "^0.16.0" },
-      optionalDependencies: { jmespath: "^0.16.0" },
-      peerDependencies: { jmespath: "^0.16.0" },
-      bundledDependencies: ["jmespath"],
-      devDependencies: { "oci-sdk": "^2.0.0", typescript: "^5.0.0" },
+      devDependencies: {
+        "oci-sdk": "^2.0.0",
+        jmespath: "^0.16.0",
+        typescript: "^5.0.0",
+      },
     }),
   ).toEqual([]);
-  // An alias or non-registry specifier cannot hide another package behind
-  // the allowlisted name.
-  for (const spec of ["npm:oci-sdk@^2.0.0", "file:../oci-sdk", "catalog:"]) {
-    const violations = checkRuntimeManifest({
-      ...cleanManifest,
-      dependencies: { jmespath: spec },
-    });
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toContain("jmespath");
-  }
   // Malformed runtime declarations fail closed with a diagnostic.
   expect(
     checkRuntimeManifest({ ...cleanManifest, dependencies: ["jmespath"] })[0],
@@ -102,14 +100,20 @@ test("runtime dependencies: optional, peer and bundled declarations cannot smugg
   // a package.
   const importsViolations = checkRuntimeManifest({
     ...cleanManifest,
-    imports: { "#sdk": "oci-common", "#local": "./src/lib/local.ts" },
+    imports: {
+      "#sdk": "oci-common",
+      "#query": "jmespath",
+      "#local": "./src/lib/local.ts",
+    },
   });
-  expect(importsViolations).toHaveLength(1);
+  expect(importsViolations).toHaveLength(2);
   expect(importsViolations[0]).toContain("#sdk");
   expect(importsViolations[0]).toContain("oci-common");
+  expect(importsViolations[1]).toContain("#query");
+  expect(importsViolations[1]).toContain("jmespath");
 });
 
-test("runtime dependencies: built-ins, Bun APIs, local modules, spec assets and JMESPath pass", () => {
+test("runtime dependencies: built-ins, Bun APIs, local modules and spec assets pass", () => {
   const text = [
     `import { createHash } from "node:crypto";`,
     `import { readFileSync } from "fs";`,
@@ -117,8 +121,6 @@ test("runtime dependencies: built-ins, Bun APIs, local modules, spec assets and 
     `import { join } from "path";`,
     `import { Database } from "bun:sqlite";`,
     `import { $ } from "bun";`,
-    `import jmespath from "jmespath";`,
-    `import search from "jmespath/search";`,
     `import { run } from "./core/cli.ts";`,
     `import spec from "../../spec/index.json" with { type: "json" };`,
     `import self from "boci-cli/src/main.ts";`,

@@ -1,6 +1,7 @@
 // Minimal, zero-dependency ZIP archive reader and writer (DEFLATE + STORED).
 import { writeFileSync } from "node:fs";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { writeFileWithModeSync } from "./secretFile.ts";
 
 export type ZipEntryInput = {
   name: string;
@@ -117,8 +118,17 @@ export function buildZip(entries: ZipEntryInput[]): Buffer {
   return Buffer.concat([...localParts, ...centralParts, eocd]);
 }
 
-export function writeZipFile(path: string, entries: ZipEntryInput[]): void {
-  writeFileSync(path, buildZip(entries));
+export function writeZipFile(
+  path: string,
+  entries: ZipEntryInput[],
+  mode?: number,
+): void {
+  const bytes = buildZip(entries);
+  if (mode === undefined) {
+    writeFileSync(path, bytes);
+    return;
+  }
+  writeFileWithModeSync(path, bytes, mode);
 }
 
 /** Read all entries from a ZIP archive buffer (supports STORED and DEFLATE). */

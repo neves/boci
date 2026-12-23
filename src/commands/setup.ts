@@ -16,6 +16,10 @@ import { lookupDefault, rcDefaults } from "../core/rc.ts";
 import type { CustomCommandContext } from "../core/registry.ts";
 import { setPosixMode } from "../lib/posixMode.ts";
 import {
+  appendSecretFileSync,
+  writeSecretFileSync,
+} from "../lib/secretFile.ts";
+import {
   ConfigParserError,
   formatParsedConfig,
   parseConfig,
@@ -269,8 +273,7 @@ async function writePublicKeyToFile(
   ) {
     return false;
   }
-  writeFileSync(diskPath, serializePublicKey(publicKey));
-  applyUserOnlyAccessPermissions(diskPath);
+  writeSecretFileSync(diskPath, serializePublicKey(publicKey));
   io.out(`Public key written to: ${displayPath}\n`);
   return true;
 }
@@ -295,11 +298,10 @@ async function writePrivateKeyToFile(
   ) {
     return false;
   }
-  writeFileSync(
+  writeSecretFileSync(
     diskPath,
     `${serializePrivateKey(privateKey, passphrase)}${PRIVATE_KEY_LABEL}`,
   );
-  applyUserOnlyAccessPermissions(diskPath);
   io.out(`Private key written to: ${displayPath}\n`);
   return true;
 }
@@ -694,8 +696,7 @@ export function writeConfig(
   if (opts.securityTokenFile) {
     content += `security_token_file=${opts.securityTokenFile}\n`;
   }
-  appendFileSync(filename, content);
-  applyUserOnlyAccessPermissions(filename);
+  appendSecretFileSync(filename, content);
 }
 
 const DEFAULT_PROFILE_KEYS_TO_REMOVE = [
@@ -723,7 +724,7 @@ export function removeProfileFromConfig(
     for (const key of DEFAULT_PROFILE_KEYS_TO_REMOVE) {
       parsed.defaults.delete(key);
     }
-    writeFileSync(diskConfigPath, formatParsedConfig(parsed), "utf8");
+    writeSecretFileSync(diskConfigPath, formatParsedConfig(parsed));
     return;
   }
   const parsed =
@@ -731,7 +732,7 @@ export function removeProfileFromConfig(
       ? parseConfig(text, displayConfigPath, "")
       : { defaults: new Map(), sections: new Map() };
   parsed.sections.delete(profileNameToTerminate);
-  writeFileSync(diskConfigPath, formatParsedConfig(parsed, ""), "utf8");
+  writeSecretFileSync(diskConfigPath, formatParsedConfig(parsed, ""));
 }
 
 /**

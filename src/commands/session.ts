@@ -1,14 +1,9 @@
 // Custom `oci session` commands (port of oci_cli/cli_session.py).
 import { createPublicKey, randomUUID, type KeyObject } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { getPosixMode } from "../lib/posixMode.ts";
+import { writeSecretFileSync } from "../lib/secretFile.ts";
 import {
   type Config,
   ConfigError,
@@ -49,7 +44,6 @@ import {
   PRIVATE_KEY_LABEL,
   PUBLIC_KEY_FILENAME_SUFFIX,
   type StdinReader,
-  applyUserOnlyAccessPermissions,
   confirmClick,
   createDirectory,
   createStdinReader,
@@ -445,8 +439,7 @@ export async function runSessionRefresh(
     const refreshedToken = String(
       (parsed as Record<string, unknown>).token ?? "",
     );
-    writeFileSync(resolvedTokenPath, refreshedToken, "utf8");
-    applyUserOnlyAccessPermissions(resolvedTokenPath);
+    writeSecretFileSync(resolvedTokenPath, refreshedToken);
     io.err("Successfully refreshed token\n");
     return;
   }
@@ -635,10 +628,10 @@ export async function runSessionExport(
 
   const archiveDir = dirname(resolvedZipPath);
   if (archiveDir && !existsSync(archiveDir)) {
-    mkdirSync(archiveDir, { recursive: true });
+    createDirectory(archiveDir);
   }
 
-  writeZipFile(resolvedZipPath, [...archiveEntries.values()]);
+  writeZipFile(resolvedZipPath, [...archiveEntries.values()], 0o600);
   io.err(`Export file written to: ${normalizePosixPath(resolvedZipPath)}\n`);
 }
 
@@ -854,9 +847,7 @@ export async function runSessionImport(
     throw new Exit(1);
   }
 
-  if (!existsSync(importedResourcesDir)) {
-    mkdirSync(importedResourcesDir, { recursive: true });
-  }
+  createDirectory(importedResourcesDir);
 
   for (const [key, value] of archivedProfile) {
     if (!isSessionFileKey(key)) continue;
@@ -869,8 +860,7 @@ export async function runSessionImport(
       throw new Exit(1);
     }
     const destPath = `${importedResourcesDir}/${posixBasename(value)}`;
-    writeFileSync(destPath, data);
-    applyUserOnlyAccessPermissions(`${importedResourcesDir}/${value}`);
+    writeSecretFileSync(destPath, data);
   }
 
   const translated = translateConfigFilepathsToPrefix(
@@ -1287,8 +1277,10 @@ export async function persistUserSession(
   const publicKeyFilePath = `${sessionAuthLocation}/${DEFAULT_KEY_NAME}${PUBLIC_KEY_FILENAME_SUFFIX}`;
   const privateKeyFilePath = `${sessionAuthLocation}/${DEFAULT_KEY_NAME}${PRIVATE_KEY_FILENAME_SUFFIX}`;
 
-  writeFileSync(publicKeyFilePath, serializePublicKey(userSession.publicKey));
-  applyUserOnlyAccessPermissions(publicKeyFilePath);
+  writeSecretFileSync(
+    publicKeyFilePath,
+    serializePublicKey(userSession.publicKey),
+  );
 
   let keyPassphrase: string | null = null;
   if (opts.bootstrap || opts.usePassphrase) {
@@ -1296,17 +1288,15 @@ export async function persistUserSession(
   }
 
   if (!opts.persistOnlyPublicKey && userSession.privateKey) {
-    writeFileSync(
+    writeSecretFileSync(
       privateKeyFilePath,
       `${serializePrivateKey(userSession.privateKey, keyPassphrase)}${PRIVATE_KEY_LABEL}`,
     );
-    applyUserOnlyAccessPermissions(privateKeyFilePath);
   }
 
   const tokenFilePath = opts.bootstrap ? null : `${sessionAuthLocation}/token`;
   if (tokenFilePath) {
-    writeFileSync(tokenFilePath, userSession.token, "utf8");
-    applyUserOnlyAccessPermissions(tokenFilePath);
+    writeSecretFileSync(tokenFilePath, userSession.token);
   }
 
   const resolvedConfigPath = resolve(io.cwd, configLocation);
@@ -1452,7 +1442,9 @@ export async function runSessionAuthenticate(
     });
 
     const expandedTokenDir = resolve(io.cwd, expandUser(tokenLocation, io.env));
-    mkdirSync(expandedTokenDir, { recursive: true });
+    if (!existsSync(expandedTokenDir)) {
+      createDirectory(expandedTokenDir);
+    }
 
     let publicKey: KeyObject;
     let privateKey: KeyObject | null;

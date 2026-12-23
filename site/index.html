@@ -282,8 +282,29 @@
         justify-content: center;
         flex-wrap: wrap;
       }
+      .provenance {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px 10px;
+        margin: 20px auto 0;
+        padding: 6px 14px;
+        border-radius: 8px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--text-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .provenance .sep {
+        color: var(--line);
+      }
+      .provenance .meta {
+        color: var(--muted);
+      }
       .install {
-        margin: 34px auto 0;
+        margin: 24px auto 0;
         max-width: 560px;
         text-align: left;
         background: var(--card);
@@ -825,10 +846,12 @@
   </head>
   <body>
     <div class="banner">
-      <b>100% parity verified.</b> All 9,397 commands across 175 OCI services
-      are implemented and parity-tested against oci-cli 3.98.0 on Linux, macOS,
+      <!-- sync:metrics:banner:start -->
+      <b>100% parity verified.</b> All 9,406 commands across 175 OCI services
+      are implemented and parity-tested against oci-cli 3.99.0 on Linux, macOS,
       and Windows.
       <a href="#progress">See progress →</a>
+    <!-- sync:metrics:banner:end -->
     </div>
 
     <nav>
@@ -847,18 +870,31 @@
     <header class="hero">
       <div class="wrap">
         <span class="pill"
-          ><span class="dot"></span>100% parity · targets oci-cli 3.98.0</span
+          ><!-- sync:metrics:hero-pill:start --><span class="dot"></span>100% parity · targets oci-cli 3.99.0<!-- sync:metrics:hero-pill:end --></span
         >
         <h1>The OCI CLI,<br /><em>without the wait.</em></h1>
         <p class="sub">
+          <!-- sync:metrics:hero-sub:start -->
           boci is a drop-in replacement for Oracle's <code>oci</code> CLI, built
-          on Bun. The standalone binary starts <strong>10× faster</strong>
+          on Bun. The standalone binary starts <strong>45.6× faster</strong>
           in our benchmarks. Install a binary directly or use npm or Bun with
-          boci-cli 0.0.3 or newer.
+          boci-cli 0.0.4 or newer.
+        <!-- sync:metrics:hero-sub:end -->
         </p>
         <div class="cta">
           <a class="btn primary" href="#install">Get started</a>
           <a class="btn" href="https://github.com/neves/boci">View on GitHub</a>
+        </div>
+        <div class="provenance">
+          <!-- sync:metrics:hero-provenance:start -->
+          <span>37 ms startup</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>29 MiB RAM</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>59 MiB binary</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="meta">Synced from Bun 1.5.0 benchmark (2026-12-19)</span>
+        <!-- sync:metrics:hero-provenance:end -->
         </div>
         <div class="install" data-tabs>
           <div class="tabs" role="tablist">
@@ -930,10 +966,12 @@
           Every command pays the start-up tax.<br />boci barely charges it.
         </h2>
         <p class="lead">
+          <!-- sync:metrics:bench-lead:start -->
           Before <code>oci</code> sends a single request, Python has to start
-          and import the whole CLI package. That costs over 400 ms on every
-          call, and it adds up in scripts. Watch the same start-up step, at real
-          speed:
+          and import the whole CLI package. That costs 1,680 ms on
+          every call, and it adds up in scripts. Watch the same start-up step,
+          at real speed:
+        <!-- sync:metrics:bench-lead:end -->
         </p>
 
         <div class="bench">
@@ -953,75 +991,79 @@
             </div>
           </div>
           <div class="race" id="race">
+            <!-- sync:metrics:race-bars:start -->
             <div class="lane">
               <span class="who b">boci</span>
-              <div class="track"><div class="bar b" data-ms="41"></div></div>
-              <span class="t" data-ms="41">0 ms</span>
+              <div class="track"><div class="bar b" data-ms="37"></div></div>
+              <span class="t" data-ms="37">0 ms</span>
             </div>
             <div class="lane">
               <span class="who o">oci</span>
-              <div class="track"><div class="bar o" data-ms="413"></div></div>
-              <span class="t" data-ms="413">0 ms</span>
+              <div class="track"><div class="bar o" data-ms="1685"></div></div>
+              <span class="t" data-ms="1685">0 ms</span>
             </div>
+          <!-- sync:metrics:race-bars:end -->
           </div>
           <div class="verdict" id="verdict">&nbsp;</div>
         </div>
 
         <div class="stats">
+          <!-- sync:metrics:stats:start -->
           <div class="stat">
             <div class="k">Start-up time</div>
             <div class="row">
               <span style="color: var(--accent-2)">boci</span>
               <div class="mini">
-                <div data-w="9.9" style="background: var(--accent)"></div>
+                <div data-w="2.2" style="background: var(--accent)"></div>
               </div>
-              <span>41 ms</span>
+              <span>37 ms</span>
             </div>
             <div class="row">
               <span style="color: var(--oci)">oci</span>
               <div class="mini">
                 <div data-w="100" style="background: var(--oci)"></div>
               </div>
-              <span>413 ms</span>
+              <span>1,685 ms</span>
             </div>
-            <div class="x">10× <small>faster</small></div>
+            <div class="x">45.6× <small>faster</small></div>
           </div>
           <div class="stat">
             <div class="k">Peak memory at start-up</div>
             <div class="row">
               <span style="color: var(--accent-2)">boci</span>
               <div class="mini">
-                <div data-w="86.4" style="background: var(--accent)"></div>
+                <div data-w="43.6" style="background: var(--accent)"></div>
               </div>
-              <span>57 MB</span>
+              <span>29 MiB</span>
             </div>
             <div class="row">
               <span style="color: var(--oci)">oci</span>
               <div class="mini">
                 <div data-w="100" style="background: var(--oci)"></div>
               </div>
-              <span>66 MB</span>
+              <span>67 MiB</span>
             </div>
-            <div class="x">14% <small>less memory</small></div>
+            <div class="x">56% <small>less memory</small></div>
           </div>
           <div class="stat">
             <div class="k">Install size</div>
             <div class="row">
               <span style="color: var(--accent-2)">boci</span>
               <div class="mini">
-                <div data-w="18.8" style="background: var(--accent)"></div>
+                <div data-w="17.4" style="background: var(--accent)"></div>
               </div>
-              <span>108 MB</span>
+              <span>59 MiB</span>
             </div>
             <div class="row">
               <span style="color: var(--oci)">oci</span>
               <div class="mini">
                 <div data-w="100" style="background: var(--oci)"></div>
               </div>
-              <span>575 MB</span>
+              <span>340 MiB</span>
             </div>
-            <div class="x">5.3× <small>smaller, one file</small></div>
+            <div class="x">5.7× <small>smaller, one file</small></div>
           </div>
+        <!-- sync:metrics:stats:end -->
         </div>
 
         <div class="bench cmds">
@@ -1049,11 +1091,13 @@
           </div>
         </div>
         <p class="foot">
-          Measured on an Intel Core i3-7100 (4 threads), Linux, oci-cli 3.96.3
-          on Python 3.12, Bun 1.4.5. Peak memory is taken through a tiny C
+          <!-- sync:metrics:bench-footnote:start -->
+          Measured on an Intel Celeron N3350 (2 threads), Ubuntu 24.04, oci-cli 3.98.0
+          on Python 3.12, Bun 1.5.0 (2026-12-19; current source targets OCI CLI 3.99.0). Peak memory is taken through a tiny C
           launcher so the parent process doesn't inflate it. Reproduce with
           <code>bun run bench</code> (add <code>bench:live</code> for real API
           calls).
+        <!-- sync:metrics:bench-footnote:end -->
         </p>
       </div>
     </section>
@@ -1078,13 +1122,13 @@
 {
   <span class="s">"data"</span>: <span class="s">"axaxnpcrorw5"</span>
 }
-<span class="m">oci      0.49s</span>
+<!-- sync:metrics:dropin-oci-time:start --><span class="m">oci      2.03s</span><!-- sync:metrics:dropin-oci-time:end -->
 
 <span class="p">$ </span><span class="k">time</span> boci os ns get
 {
   <span class="s">"data"</span>: <span class="s">"axaxnpcrorw5"</span>
 }
-<span class="m">boci     0.05s</span></pre>
+<!-- sync:metrics:dropin-boci-time:start --><span class="m">boci     0.05s</span><!-- sync:metrics:dropin-boci-time:end --></pre>
         </div>
       </div>
     </section>
@@ -1106,7 +1150,9 @@
               command, flag, default and HTTP operation as data.
             </p>
             <div class="num">
-              9,397 <small>commands across 175 services</small>
+              <!-- sync:metrics:how-extract:start -->
+              9,406 <small>commands across 175 services</small>
+            <!-- sync:metrics:how-extract:end -->
             </div>
           </div>
           <div class="step">
@@ -1117,7 +1163,9 @@
               Hand-written code covers the rest, like multipart uploads.
             </p>
             <div class="num">
-              8,209 <small>generated · 1,188 hand-written</small>
+              <!-- sync:metrics:how-execute:start -->
+              8,213 <small>generated · 1,193 hand-written</small>
+            <!-- sync:metrics:how-execute:end -->
             </div>
           </div>
           <div class="step">
@@ -1147,11 +1195,13 @@
         </p>
         <div class="progress">
           <div class="bench-head" style="margin-bottom: 10px">
-            <h3>9,397 of 9,397 commands verified (100%)</h3>
+            <!-- sync:metrics:progress-head:start -->
+            <h3>9,406 of 9,406 commands verified (100%)</h3>
             <small
               >17 accepted divergences · 0 unresolved · run
               <code>bun run status</code> for live numbers</small
             >
+          <!-- sync:metrics:progress-head:end -->
           </div>
           <div class="rungs">
             <div class="rung">
@@ -1319,12 +1369,14 @@
         <details>
           <summary>Will my scripts break?</summary>
           <p>
-            That's the point of the parity tests: all 9,397 commands are
+            <!-- sync:metrics:faq-scripts:start -->
+            That's the point of the parity tests: all 9,406 commands are
             verified against the reference CLI for stdout, stderr error shape,
             requests, and exit codes. The 17 known accepted divergences are
             documented in <code>DIVERGENCES.md</code>. With
             <code>BOCI_FALLBACK=oci</code>, any unsupported edge case is handed
             to the real oci.
+          <!-- sync:metrics:faq-scripts:end -->
           </p>
         </details>
         <details>
@@ -1337,25 +1389,30 @@
           </p>
         </details>
         <details>
-          <summary>Why is the binary 108 MB?</summary>
+          <!-- sync:metrics:faq-binary:start -->
+          <summary>Why is the binary 59 MiB?</summary>
           <p>
-            Most of it is the Bun runtime embedded in every compiled Bun app.
-            The command data for all 9,397 commands adds only 3.3 MB compressed.
-            It's still one file, under a fifth of the size of the Python
-            install, with nothing else to set up.
+            The stripped Linux x64 glibc executable is about 59 MiB.
+            Most of it is the Bun 1.5.0 AOT runtime with unused features
+            trimmed; the command data for all 9,406 commands adds only
+            about 3.3 MiB. It's still one file, 5.7× smaller than the
+            340 MiB Python install, with nothing else to set up.
           </p>
+        <!-- sync:metrics:faq-binary:end -->
         </details>
         <details>
           <summary>Which oci version does boci match?</summary>
           <p>
-            boci 0.0.3 matches OCI CLI 3.98.0. For compatibility with scripts
+            <!-- sync:metrics:faq-version:start -->
+            boci 0.0.4 targets OCI CLI 3.99.0. For compatibility with scripts
             that check the OCI CLI version, <code>boci --version</code> prints
-            <code>3.98.0</code>. See the
+            <code>3.99.0</code>. See
             <a
-              href="https://github.com/neves/boci/blob/main/CHANGELOG.md#003---2026-12-19"
-              >0.0.3 changelog</a
+              href="https://github.com/neves/boci/blob/main/CHANGELOG.md"
+              >CHANGELOG.md</a
             >
-            for new commands and removed flags.
+            for release notes.
+          <!-- sync:metrics:faq-version:end -->
           </p>
         </details>
       </div>
@@ -1365,7 +1422,9 @@
       <div class="wrap">
         <h2>Stop waiting on your CLI.</h2>
         <p class="lead" style="margin: 0 auto">
-          Drop it into your shell and leave the 400 ms Python start-up behind.
+          <!-- sync:metrics:closing-lead:start -->
+          Drop it into your shell and leave the 1,685 ms Python start-up behind.
+        <!-- sync:metrics:closing-lead:end -->
         </p>
         <div class="cta" style="margin-top: 24px">
           <a class="btn primary" href="https://github.com/neves/boci"
@@ -1393,29 +1452,36 @@
 
     <script>
       // Data from bench/results/latest.json: [command, oci median ms, boci median ms | null].
-      // Start-up share = oci's `import oci_cli.cli` floor (412 ms) over the command's total.
-      const START = 412;
+      // Start-up share = oci's `import oci_cli.cli` floor over the command's total.
+      /* sync:metrics:bench-data:start */
+      const START = 1680;
+      const RACE = {
+        bociMs: 37,
+        ociMs: 1685,
+        speedup: "45.6×",
+      };
       const CMDS = [
-        ["oci --version", 413, 41],
-        ["oci os --help", 451, 47],
-        ["oci compute instance launch --help", 716, 59],
-        ["usage error", 455, 48],
-        ["oci os ns get", 492, 53],
-        ["oci iam region list", 474, 56],
-        ["oci os bucket list --all  (20 pages)", 594, 113],
-        ["oci compute instance list  (5k items)", 1482, 307],
-        ["… --query  (5k items)", 1283, 177],
-        ["… --output table  (5k items)", 1320, 189],
+        ["oci --version", 1685, 37, "45.6×"],
+        ["oci os --help", 1825, 47, "38.8×"],
+        ["oci compute instance launch --help", 2926, 63, "46.2×"],
+        ["usage error", 1846, 48, "38.7×"],
+        ["oci os ns get", 2035, 55, "37.2×"],
+        ["oci iam region list", 1939, 66, "29.3×"],
+        ["oci os bucket list --all (20 pages)", 2425, 195, "12.4×"],
+        ["oci compute instance list (5k items)", 5855, 650, "9.0×"],
+        ["… --query (5k items)", 5211, 340, "15.3×"],
+        ["… --output table (5k items)", 5440, 342, "15.9×"],
       ];
+      /* sync:metrics:bench-data:end */
       const tbody = document.getElementById("cmds");
-      for (const [cmd, ms, boci] of CMDS) {
+      for (const [cmd, ms, boci, speedup] of CMDS) {
         const share = Math.min(START, ms) / ms;
         const tr = document.createElement("tr");
         const bociCell =
           boci === null
             ? `<td class="pending">coming</td>`
-            : `<td><b>${boci} ms</b> (${Math.round(ms / boci)}×)</td>`;
-        tr.innerHTML = `<td><code></code></td><td>${ms} ms</td><td>${Math.round(share * 100)}%<span class="share"><i style="width:${share * 100}%"></i></span></td>${bociCell}`;
+            : `<td><b>${boci.toLocaleString("en-US")} ms</b> (${speedup})</td>`;
+        tr.innerHTML = `<td><code></code></td><td>${ms.toLocaleString("en-US")} ms</td><td>${Math.round(share * 100)}%<span class="share"><i style="width:${share * 100}%"></i></span></td>${bociCell}`;
         tr.querySelector("code").textContent = cmd;
         tbody.append(tr);
       }
@@ -1466,12 +1532,12 @@
             const ms = +bar.dataset.ms,
               e = Math.min(elapsed, ms);
             bar.style.width = (100 * e) / MAX + "%";
-            times[i].textContent = Math.round(e) + " ms";
+            times[i].textContent = Math.round(e).toLocaleString("en-US") + " ms";
             if (e >= ms) times[i].classList.add("done");
           });
           if (elapsed < MAX) raf = requestAnimationFrame(tick);
           else
-            verdict.innerHTML = `boci finished in <b>41 ms</b>; oci needed <b>413 ms</b>, about <b>10×</b> longer, for the same output.`;
+            verdict.innerHTML = `boci finished in <b>${RACE.bociMs} ms</b>; oci needed <b>${RACE.ociMs.toLocaleString("en-US")} ms</b>, about <b>${RACE.speedup}</b> longer, for the same output.`;
         };
         raf = requestAnimationFrame(tick);
       }

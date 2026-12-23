@@ -20,7 +20,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Verify site and README metrics are in sync
+        run: bun run sync:metrics --check
+
   deploy-github-pages:
+    needs: verify-metrics
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,6 +51,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   deploy-cloudflare-pages:
+    needs: verify-metrics
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

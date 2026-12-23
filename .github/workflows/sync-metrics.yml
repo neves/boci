@@ -1,0 +1,45 @@
+name: Sync metrics
+
+# Focused drift check for site/index.html, README.md, and their canonical
+# metric sources. README.md and site/index.html are paths-ignored by ci.yml,
+# so this workflow ensures version, command-count, or benchmark drift fails PRs
+# even when only docs, site/index.html, or benchmark results change.
+on:
+  push:
+    branches:
+      - main
+    paths: &metrics
+      - "site/index.html"
+      - "README.md"
+      - "package.json"
+      - "src/core/version.ts"
+      - "spec/index.json"
+      - "bench/results/**"
+      - "DIVERGENCES.md"
+      - "scripts/sync-metrics.ts"
+      - "scripts/sync-metrics-lib.ts"
+      - "test/unit/sync-metrics.test.ts"
+      - ".github/workflows/sync-metrics.yml"
+  pull_request:
+    paths: *metrics
+
+permissions:
+  contents: read
+
+jobs:
+  check-metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Verify site and README metrics are in sync
+        run: bun run sync:metrics --check
+
+      - name: Run metrics sync unit tests
+        run: bun test test/unit/sync-metrics.test.ts

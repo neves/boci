@@ -3,7 +3,7 @@
 // query) and printed as JSON (keys sorted), a table, or --raw-output text.
 import { Exit, type Invocation } from "../lib/io.ts";
 import { formatAsciiTable } from "../utils/asciiTable.ts";
-import { inheritedDiscriminator, type Models } from "./camelize.ts";
+import { inheritedDiscriminator, type Model, type Models } from "./camelize.ts";
 import type { OperationResult } from "./operation.ts";
 import {
   type CompiledExpression,
@@ -639,6 +639,356 @@ export function applyEnum(
   return "UNKNOWN_ENUM_VALUE";
 }
 
+type PrimitiveType = "datetime" | "date" | "int" | "float" | "bool" | "str";
+
+type TypeDescriptor =
+  | { kind: "primitive"; type: PrimitiveType }
+  | { kind: "list"; element: TypeDescriptor; isFloat: boolean }
+  | { kind: "dict"; valueType: TypeDescriptor; isFloat: boolean }
+  | { kind: "model"; plan: ModelRenderPlan }
+  | { kind: "unknown" };
+
+type CompiledEnum = {
+  allowed: string[];
+  allowedSet: Set<string>;
+  strict: boolean;
+  isListStr: boolean;
+};
+
+type CompiledAttribute = {
+  snakeKey: string;
+  kebabKey: string;
+  wireKey: string;
+  sameWireAndSnake: boolean;
+  descriptor: TypeDescriptor;
+  isFloat: boolean;
+  enumSpec?: CompiledEnum;
+};
+
+type CompiledDiscriminator = {
+  field: string;
+  subtypes: Map<string, ModelRenderPlan>;
+  fallback: ModelRenderPlan;
+};
+
+type ModelRenderPlan = {
+  discriminator?: CompiledDiscriminator;
+  attributes: CompiledAttribute[];
+};
+
+type ModelsRenderCache = {
+  plans: WeakMap<Model, ModelRenderPlan>;
+  types: Map<string, TypeDescriptor>;
+};
+
+const PRIMITIVE_DESCRIPTORS: Record<PrimitiveType, TypeDescriptor> = {
+  datetime: { kind: "primitive", type: "datetime" },
+  date: { kind: "primitive", type: "date" },
+  int: { kind: "primitive", type: "int" },
+  float: { kind: "primitive", type: "float" },
+  bool: { kind: "primitive", type: "bool" },
+  str: { kind: "primitive", type: "str" },
+};
+
+const UNKNOWN_DESCRIPTOR: TypeDescriptor = { kind: "unknown" };
+const INT_RE = /^[+-]?\d+$/;
+const DICT_TYPE_RE = /^dict\([^,]+, (.*)\)$/;
+
+const renderPlanCache = new WeakMap<Models[string], ModelsRenderCache>();
+
+function getModelsCache(models: Models[string]): ModelsRenderCache {
+  let cache = renderPlanCache.get(models);
+  if (!cache) {
+    cache = { plans: new WeakMap(), types: new Map() };
+    renderPlanCache.set(models, cache);
+  }
+  return cache;
+}
+
+function getOrCompileModelPlan(
+  models: Models[string],
+  model: Model,
+  cache: ModelsRenderCache,
+): ModelRenderPlan {
+  const existing = cache.plans.get(model);
+  if (existing) return existing;
+
+  const plan: ModelRenderPlan = { attributes: [] };
+  cache.plans.set(model, plan);
+
+  const disc = inheritedDiscriminator(models, model);
+  if (disc && typeof disc !== "string") {
+    const subtypes = new Map<string, ModelRenderPlan>();
+    for (const [key, subtypeName] of Object.entries(disc.values)) {
+      const subModel = models[subtypeName];
+      subtypes.set(
+        key,
+        subModel ? getOrCompileModelPlan(models, subModel, cache) : plan,
+      );
+    }
+    const fallbackModel = models[disc.fallback];
+    plan.discriminator = {
+      field: disc.field,
+      subtypes,
+      fallback: fallbackModel
+        ? getOrCompileModelPlan(models, fallbackModel, cache)
+        : plan,
+    };
+  }
+
+  const rawAttributes = model.attributes;
+  const enums = model.enums;
+  const strictEnums = model.strictEnums;
+  const compiledAttributes: CompiledAttribute[] = new Array(
+    rawAttributes.length,
+  );
+  for (let i = 0; i < rawAttributes.length; i++) {
+    const [name, fieldType, wire] = rawAttributes[i]!;
+    const allowed = enums?.[name];
+    const strictAllowed = allowed ? undefined : strictEnums?.[name];
+    let enumSpec: CompiledEnum | undefined;
+    if (allowed) {
+      enumSpec = {
+        allowed,
+        allowedSet: new Set(allowed),
+        strict: false,
+        isListStr: fieldType === "list[str]",
+      };
+    } else if (strictAllowed) {
+      enumSpec = {
+        allowed: strictAllowed,
+        allowedSet: new Set(strictAllowed),
+        strict: true,
+        isListStr: fieldType === "list[str]",
+      };
+    }
+    compiledAttributes[i] = {
+      snakeKey: name,
+      kebabKey: name.replaceAll("_", "-"),
+      wireKey: wire,
+      sameWireAndSnake: wire === name,
+      descriptor: getTypeDescriptor(fieldType, models, cache),
+      isFloat: fieldType === "float",
+      enumSpec,
+    };
+  }
+  plan.attributes = compiledAttributes;
+  return plan;
+}
+
+function getTypeDescriptor(
+  type: string,
+  models?: Models[string],
+  cache?: ModelsRenderCache,
+): TypeDescriptor {
+  switch (type) {
+    case "datetime":
+      return PRIMITIVE_DESCRIPTORS.datetime;
+    case "date":
+      return PRIMITIVE_DESCRIPTORS.date;
+    case "int":
+      return PRIMITIVE_DESCRIPTORS.int;
+    case "float":
+      return PRIMITIVE_DESCRIPTORS.float;
+    case "bool":
+      return PRIMITIVE_DESCRIPTORS.bool;
+    case "str":
+      return PRIMITIVE_DESCRIPTORS.str;
+  }
+
+  const cached = cache?.types.get(type);
+  if (cached) return cached;
+
+  let descriptor: TypeDescriptor;
+  if (type.startsWith("list[") && type.endsWith("]") && type.length > 6) {
+    const elementType = type.slice(5, -1);
+    descriptor = {
+      kind: "list",
+      element: getTypeDescriptor(elementType, models, cache),
+      isFloat: elementType === "float",
+    };
+  } else if (type.startsWith("dict(") && type.endsWith(")")) {
+    const dictValue = DICT_TYPE_RE.exec(type)?.[1];
+    if (dictValue) {
+      descriptor = {
+        kind: "dict",
+        valueType: getTypeDescriptor(dictValue, models, cache),
+        isFloat: dictValue === "float",
+      };
+    } else {
+      const model = models?.[type];
+      descriptor =
+        model && models && cache
+          ? { kind: "model", plan: getOrCompileModelPlan(models, model, cache) }
+          : UNKNOWN_DESCRIPTOR;
+    }
+  } else {
+    const model = models?.[type];
+    descriptor =
+      model && models && cache
+        ? { kind: "model", plan: getOrCompileModelPlan(models, model, cache) }
+        : UNKNOWN_DESCRIPTOR;
+  }
+
+  cache?.types.set(type, descriptor);
+  return descriptor;
+}
+
+function applyCompiledEnum(
+  name: string,
+  value: unknown,
+  spec: CompiledEnum,
+): unknown {
+  const formatAllowed = () => `[${spec.allowed.map((v) => `'${v}'`).join(", ")}]`;
+  if (spec.isListStr && Array.isArray(value)) {
+    const out = new Array<unknown>(value.length);
+    for (let i = 0; i < value.length; i++) {
+      const item = value[i];
+      if (item === null || item === undefined) {
+        out[i] = item;
+        continue;
+      }
+      if (spec.allowedSet.has(String(item))) {
+        out[i] = item;
+        continue;
+      }
+      if (spec.strict) {
+        throw new ModelDeserializationError(
+          "ValueError",
+          `Invalid value for \`${name}\`, must be None or one of ${formatAllowed()}`,
+        );
+      }
+      out[i] = "UNKNOWN_ENUM_VALUE";
+    }
+    return out;
+  }
+  if (value === null || value === undefined) return value;
+  if (spec.allowedSet.has(String(value))) return value;
+  if (spec.strict) {
+    throw new ModelDeserializationError(
+      "ValueError",
+      `Invalid value for \`${name}\`, must be None or one of ${formatAllowed()}`,
+    );
+  }
+  return "UNKNOWN_ENUM_VALUE";
+}
+
+function renderWithDescriptor(
+  value: unknown,
+  descriptor: TypeDescriptor,
+  snakeCase: boolean,
+): unknown {
+  if (value === null || value === undefined) return value;
+  switch (descriptor.kind) {
+    case "primitive": {
+      switch (descriptor.type) {
+        case "datetime":
+          return typeof value === "string" ? formatSdkDatetime(value) : value;
+        case "date":
+          return typeof value === "string" ? formatSdkDate(value) : value;
+        case "int":
+          if (typeof value === "number") return Math.trunc(value);
+          if (typeof value === "boolean") return value ? 1 : 0;
+          if (typeof value === "string" && INT_RE.test(value.trim()))
+            return Number.parseInt(value, 10);
+          return value;
+        case "float":
+          if (typeof value === "boolean") return value ? 1 : 0;
+          if (typeof value === "string" && value.trim() !== "") {
+            const n = Number(value);
+            if (!Number.isNaN(n)) return n;
+          }
+          return value;
+        case "bool":
+          return typeof value === "boolean" ? value : Boolean(value);
+        case "str":
+          if (typeof value === "string") return value;
+          if (typeof value === "boolean") return value ? "True" : "False";
+          if (typeof value === "number") return String(value);
+          return value;
+      }
+    }
+    case "list": {
+      if (!Array.isArray(value)) return value;
+      const len = value.length;
+      const mapped = new Array<unknown>(len);
+      const element = descriptor.element;
+      for (let i = 0; i < len; i++) {
+        mapped[i] = renderWithDescriptor(value[i], element, snakeCase);
+      }
+      if (descriptor.isFloat) floatArrays.add(mapped);
+      return mapped;
+    }
+    case "dict": {
+      if (typeof value !== "object" || Array.isArray(value)) return value;
+      const data = value as Record<string, unknown>;
+      const mapped: Record<string, unknown> = {};
+      const valueType = descriptor.valueType;
+      for (const key in data) {
+        if (!Object.hasOwn(data, key)) continue;
+        const rendered = renderWithDescriptor(data[key], valueType, snakeCase);
+        if (key === "__proto__") {
+          Object.defineProperty(mapped, key, {
+            value: rendered,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        } else {
+          mapped[key] = rendered;
+        }
+      }
+      if (descriptor.isFloat) floatDicts.add(mapped);
+      return mapped;
+    }
+    case "model": {
+      if (typeof value !== "object") return value;
+      const data = Array.isArray(value)
+        ? {}
+        : (value as Record<string, unknown>);
+      let activePlan = descriptor.plan;
+      const disc = activePlan.discriminator;
+      if (disc) {
+        if (!Object.hasOwn(data, disc.field)) {
+          throw new ModelDeserializationError("KeyError", `'${disc.field}'`);
+        }
+        const key = data[disc.field];
+        activePlan =
+          (typeof key === "string" ? disc.subtypes.get(key) : undefined) ??
+          disc.fallback;
+      }
+      const out: Record<string, unknown> = {};
+      let floats: Set<string> | undefined;
+      const attrs = activePlan.attributes;
+      for (let i = 0; i < attrs.length; i++) {
+        const attr = attrs[i]!;
+        const outKey = snakeCase ? attr.snakeKey : attr.kebabKey;
+        const rawVal = Object.hasOwn(data, attr.wireKey)
+          ? data[attr.wireKey]
+          : !attr.sameWireAndSnake && Object.hasOwn(data, attr.snakeKey)
+            ? data[attr.snakeKey]
+            : null;
+        if (rawVal === null || rawVal === undefined) {
+          out[outKey] = rawVal;
+          continue;
+        }
+        let fieldVal = renderWithDescriptor(rawVal, attr.descriptor, snakeCase);
+        if (attr.enumSpec) {
+          fieldVal = applyCompiledEnum(attr.snakeKey, fieldVal, attr.enumSpec);
+        }
+        if (attr.isFloat && typeof fieldVal === "number") {
+          (floats ??= new Set()).add(outKey);
+        }
+        out[outKey] = fieldVal;
+      }
+      if (floats) floatFields.set(out, floats);
+      return out;
+    }
+    case "unknown":
+      return value;
+  }
+}
+
 export function renderModel(
   value: unknown,
   type: string,
@@ -646,95 +996,9 @@ export function renderModel(
   snakeCase = false,
 ): unknown {
   if (value === null || value === undefined) return value;
-  if (type === "datetime" && typeof value === "string")
-    return formatSdkDatetime(value);
-  if (type === "date" && typeof value === "string") return formatSdkDate(value);
-  if (type === "int") {
-    if (typeof value === "number") return Math.trunc(value);
-    if (typeof value === "boolean") return value ? 1 : 0;
-    if (typeof value === "string" && /^[+-]?\d+$/.test(value.trim()))
-      return Number.parseInt(value, 10);
-    return value;
-  }
-  if (type === "float") {
-    if (typeof value === "boolean") return value ? 1 : 0;
-    if (typeof value === "string" && value.trim() !== "") {
-      const n = Number(value);
-      if (!Number.isNaN(n)) return n;
-    }
-    return value;
-  }
-  if (type === "bool") {
-    return typeof value === "boolean" ? value : Boolean(value);
-  }
-  if (type === "str") {
-    if (typeof value === "string") return value;
-    if (typeof value === "boolean") return value ? "True" : "False";
-    if (typeof value === "number") return String(value);
-    return value;
-  }
-  if (typeof value !== "object") return value;
-  if (Array.isArray(value)) {
-    const element = /^list\[(.*)\]$/.exec(type)?.[1];
-    if (element) {
-      const mapped = value.map((item) =>
-        renderModel(item, element, models, snakeCase),
-      );
-      if (element === "float") floatArrays.add(mapped);
-      return mapped;
-    }
-    if (!models?.[type]) return value;
-  }
-  const data = Array.isArray(value) ? {} : (value as Record<string, unknown>);
-  const dictValue = /^dict\([^,]+, (.*)\)$/.exec(type)?.[1];
-  if (dictValue) {
-    const mapped = Object.fromEntries(
-      Object.entries(data).map(([key, item]) => [
-        key,
-        renderModel(item, dictValue, models, snakeCase),
-      ]),
-    );
-    if (dictValue === "float") floatDicts.add(mapped);
-    return mapped;
-  }
-  let model = models?.[type];
-  if (!model) return data;
-  const disc = inheritedDiscriminator(models?.[type] ? models : {}, model);
-  if (disc && typeof disc !== "string") {
-    if (!Object.hasOwn(data, disc.field)) {
-      throw new ModelDeserializationError("KeyError", `'${disc.field}'`);
-    }
-    const key = data[disc.field];
-    const subtype =
-      typeof key === "string" && Object.hasOwn(disc.values, key)
-        ? disc.values[key]
-        : disc.fallback;
-    model = models?.[subtype!] ?? model;
-  }
-  const out: Record<string, unknown> = {};
-  let floats: Set<string> | undefined;
-  for (const [name, fieldType, wire] of model.attributes) {
-    const outKey = snakeCase ? name : name.replaceAll("_", "-");
-    const rawVal = Object.hasOwn(data, wire)
-      ? data[wire]
-      : Object.hasOwn(data, name)
-        ? data[name]
-        : null;
-    let fieldVal = renderModel(rawVal, fieldType, models, snakeCase);
-    const allowed = model.enums?.[name];
-    const strictAllowed = model.strictEnums?.[name];
-    if (allowed) {
-      fieldVal = applyEnum(name, fieldType, fieldVal, allowed, false);
-    } else if (strictAllowed) {
-      fieldVal = applyEnum(name, fieldType, fieldVal, strictAllowed, true);
-    }
-    if (fieldType === "float" && typeof fieldVal === "number") {
-      (floats ??= new Set()).add(outKey);
-    }
-    out[outKey] = fieldVal;
-  }
-  if (floats) floatFields.set(out, floats);
-  return out;
+  const cache = models ? getModelsCache(models) : undefined;
+  const descriptor = getTypeDescriptor(type, models, cache);
+  return renderWithDescriptor(value, descriptor, snakeCase);
 }
 
 function formatPythonStringRepr(s: string): string {

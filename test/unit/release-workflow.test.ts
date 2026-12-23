@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 interface WorkflowStep {
+  id?: string;
   name?: string;
+  if?: string;
   uses?: string;
   run?: string;
+  env?: Record<string, string>;
   with?: Record<string, string>;
 }
 
@@ -190,5 +194,80 @@ describe("release workflow build provenance", () => {
       const matched = globs.some((g) => g.match(binary));
       expect(matched).toBe(true);
     }
+  });
+
+  test("publish-npm supports OIDC Trusted Publishing and conditional NPM_TOKEN auth", async () => {
+    const npmrcPath = resolve(import.meta.dir, "../../.npmrc");
+    if (existsSync(npmrcPath)) {
+      const npmrc = await Bun.file(npmrcPath).text();
+      expect(npmrc).not.toContain("_authToken=${NPM_TOKEN}");
+    }
+
+    const jobs = (await loadReleaseWorkflow()).jobs!;
+    const job = jobs["publish-npm"];
+    expect(job?.permissions?.["contents"]).toBe("read");
+    expect(job?.permissions?.["id-token"]).toBe("write");
+
+    const publishStep = job?.steps?.find((s) => s.run?.includes("npm publish"));
+    expect(publishStep).toBeDefined();
+    expect(publishStep?.env?.NPM_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
+
+    const script = publishStep?.run ?? "";
+    expect(script).toContain('[ -n "${NPM_TOKEN:-}" ]');
+    expect(script).toContain("//registry.npmjs.org/:_authToken=${NPM_TOKEN}");
+    expect(script).toContain("NPM_CONFIG_USERCONFIG");
+    expect(script).toContain("npm publish");
+    expect(script).toContain("--provenance");
+    expect(script).toContain("Trusted Publishing");
+    expect(script).toContain('[ -z "${NPM_TOKEN:-}" ]');
+  });
+
+  test("update-scoop and update-aur skip cleanly with job summaries when secrets are unset while update-homebrew fails fast", async () => {
+    const jobs = (await loadReleaseWorkflow()).jobs!;
+
+    for (const { jobName, stepId, secretName } of [
+      {
+        jobName: "update-scoop",
+        stepId: "scoop",
+        secretName: "SCOOP_BUCKET_TOKEN",
+      },
+      {
+        jobName: "update-aur",
+        stepId: "aur",
+        secretName: "AUR_SSH_PRIVATE_KEY",
+      },
+    ]) {
+      const job = jobs[jobName];
+      expect(job, jobName).toBeDefined();
+      expect(job?.permissions?.["contents"]).toBe("read");
+      expect(job?.if ?? "").not.toContain("secrets.");
+
+      const steps = job?.steps ?? [];
+      expect(steps.length).toBeGreaterThan(1);
+
+      const checkStep = steps[0]!;
+      expect(checkStep.id).toBe(stepId);
+      expect(checkStep.env?.[secretName]).toBe(`\${{ secrets.${secretName} }}`);
+      const checkScript = checkStep.run ?? "";
+      expect(checkScript).toContain("configured=true");
+      expect(checkScript).toContain("configured=false");
+      expect(checkScript).toContain("$GITHUB_OUTPUT");
+      expect(checkScript).toContain("$GITHUB_STEP_SUMMARY");
+      expect(checkScript).toContain("::notice::");
+      expect(checkScript).toContain(secretName);
+      expect(checkScript).not.toContain("exit 1");
+
+      for (const step of steps.slice(1)) {
+        expect(step.if, `${jobName}: ${step.name ?? step.uses}`).toBe(
+          `steps.${stepId}.outputs.configured == 'true'`,
+        );
+      }
+    }
+
+    const homebrew = jobs["update-homebrew"];
+    expect(homebrew?.permissions?.["contents"]).toBe("read");
+    const homebrewCheck = homebrew?.steps?.[0]?.run ?? "";
+    expect(homebrewCheck).toContain("HOMEBREW_TAP_TOKEN");
+    expect(homebrewCheck).toContain("exit 1");
   });
 });

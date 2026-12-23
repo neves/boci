@@ -92,13 +92,28 @@ jobs:
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            echo "Configuring npm token authentication from NPM_TOKEN."
+            npmrc="${RUNNER_TEMP:-/tmp}/.npmrc"
+            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$npmrc"
+            chmod 600 "$npmrc"
+            export NPM_CONFIG_USERCONFIG="$npmrc"
+          else
+            unset NPM_TOKEN NODE_AUTH_TOKEN
+            echo "Using npm OIDC Trusted Publishing (NPM_TOKEN is not set)."
+          fi
           for file in dist/tarballs/neves-boci-*.tgz dist/tarballs/boci-cli-*.tgz; do
             # On retries, only reuse a published version with identical bytes.
             spec=$(tar -xOf "$file" package/package.json | jq -r '.name + "@" + .version')
             if integrity=$(npm view "$spec" dist.integrity 2>/dev/null); then
               test "$integrity" = "sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
             else
-              npm publish "./$file" --provenance --access public
+              if ! npm publish "./$file" --provenance --access public; then
+                if [ -z "${NPM_TOKEN:-}" ]; then
+                  echo "::error::npm publish failed without NPM_TOKEN. Configure npm Trusted Publishing (OIDC) for this package on npmjs.org (repository: ${GITHUB_REPOSITORY}, workflow: release.yml) or temporarily set the NPM_TOKEN repository secret."
+                fi
+                exit 1
+              fi
             fi
           done
 
@@ -199,36 +214,49 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require SCOOP_BUCKET_TOKEN
+      - name: Check Scoop credentials
+        id: scoop
         env:
           SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
         run: |
-          if [ -z "${SCOOP_BUCKET_TOKEN}" ]; then
-            echo "::error::Missing required secret SCOOP_BUCKET_TOKEN"
-            exit 1
+          if [ -n "${SCOOP_BUCKET_TOKEN}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Scoop bucket update: SCOOP_BUCKET_TOKEN secret is not configured."
+            {
+              echo "### Scoop bucket update skipped"
+              echo ""
+              echo "The \`SCOOP_BUCKET_TOKEN\` repository secret is not configured. Set \`SCOOP_BUCKET_TOKEN\` in repository settings to enable automatic Scoop bucket updates."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/checkout@v7
+      - if: steps.scoop.outputs.configured == 'true'
+        uses: actions/checkout@v7
         with:
           path: boci
 
-      - uses: actions/checkout@v7
+      - if: steps.scoop.outputs.configured == 'true'
+        uses: actions/checkout@v7
         with:
           repository: neves/scoop-bucket
           token: ${{ secrets.SCOOP_BUCKET_TOKEN }}
           path: scoop-bucket
 
-      - uses: oven-sh/setup-bun@v2
+      - if: steps.scoop.outputs.configured == 'true'
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.5.0"
 
       - name: Download SHA256SUMS
+        if: steps.scoop.outputs.configured == 'true'
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
             "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update Scoop manifest
+        if: steps.scoop.outputs.configured == 'true'
         run: |
           if [ -f scoop-bucket/boci.json ] && [ ! -d scoop-bucket/bucket ]; then
             SCOOP_OUT="scoop-bucket/boci.json"
@@ -241,6 +269,7 @@ jobs:
             --scoop-out "${SCOOP_OUT}"
 
       - name: Commit and push Scoop bucket
+        if: steps.scoop.outputs.configured == 'true'
         working-directory: scoop-bucket
         run: |
           git config user.name "github-actions[bot]"
@@ -257,30 +286,42 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require AUR_SSH_PRIVATE_KEY
+      - name: Check AUR credentials
+        id: aur
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
-          if [ -z "${AUR_SSH_PRIVATE_KEY}" ]; then
-            echo "::error::Missing required secret AUR_SSH_PRIVATE_KEY"
-            exit 1
+          if [ -n "${AUR_SSH_PRIVATE_KEY}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping AUR package update: AUR_SSH_PRIVATE_KEY secret is not configured."
+            {
+              echo "### AUR package update skipped"
+              echo ""
+              echo "The \`AUR_SSH_PRIVATE_KEY\` repository secret is not configured. Set \`AUR_SSH_PRIVATE_KEY\` in repository settings to enable automatic AUR updates."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/checkout@v7
+      - if: steps.aur.outputs.configured == 'true'
+        uses: actions/checkout@v7
         with:
           path: boci
 
-      - uses: oven-sh/setup-bun@v2
+      - if: steps.aur.outputs.configured == 'true'
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.5.0"
 
       - name: Download SHA256SUMS
+        if: steps.aur.outputs.configured == 'true'
         run: |
           curl -fsSL --retry 3 --retry-delay 2 \
             "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/SHA256SUMS" \
             -o SHA256SUMS
 
       - name: Update and push AUR package
+        if: steps.aur.outputs.configured == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |

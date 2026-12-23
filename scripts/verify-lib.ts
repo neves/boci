@@ -201,7 +201,6 @@ const DOCS_ONLY_FILES = new Set([
   "TODO.md",
   ".gitignore",
   ".gitattributes",
-  ".npmrc",
   "mise.toml",
 ]);
 

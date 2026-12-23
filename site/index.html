@@ -190,9 +190,58 @@
         font-size: 13px;
         border-radius: 8px;
       }
+      nav .nav-inline {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+      }
+      nav .nav-menu {
+        display: none;
+      }
+      nav .nav-toggle {
+        list-style: none;
+      }
+      nav .nav-toggle::-webkit-details-marker {
+        display: none;
+      }
+      nav .nav-toggle::after {
+        content: "▾";
+        font-size: 11px;
+        color: var(--muted);
+      }
+      nav .nav-menu[open] .nav-toggle::after {
+        content: "▴";
+      }
+      nav .nav-list {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 20px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        box-shadow: 0 12px 24px color-mix(in srgb, #000 24%, transparent);
+      }
+      nav .nav-list a {
+        display: block;
+        padding: 10px 4px;
+        font-size: 15px;
+      }
       @media (max-width: 720px) {
-        nav .links a:not(.btn) {
+        nav .wrap {
+          gap: 12px;
+        }
+        nav .links {
+          gap: 8px;
+        }
+        nav .nav-inline {
           display: none;
+        }
+        nav .nav-menu {
+          display: block;
         }
       }
 
@@ -351,6 +400,9 @@
       section {
         padding: 72px 0;
         border-top: 1px solid var(--line);
+      }
+      section[id] {
+        scroll-margin-top: 68px;
       }
       .eyebrow {
         font: 600 12px/1 var(--mono);
@@ -587,10 +639,8 @@
         white-space: normal;
       }
       @media (max-width: 600px) {
-        .cmds th:nth-child(4),
-        .cmds td:nth-child(4),
-        .cmds .share {
-          display: none;
+        .cmds table {
+          min-width: 520px;
         }
         .cmds th,
         .cmds td {
@@ -599,8 +649,10 @@
         .bench {
           padding: 18px 16px;
         }
-        .install pre .c {
-          display: none;
+        .install pre {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          padding-right: 84px;
         }
       }
       .foot {
@@ -610,6 +662,12 @@
       }
       .tablewrap {
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tablewrap:focus-visible {
+        outline: 2px solid var(--accent-2);
+        outline-offset: 2px;
+        border-radius: 6px;
       }
 
       /* drop-in + steps */
@@ -769,26 +827,29 @@
       }
 
       /* faq + footer */
-      details {
+      #faq details {
         border-bottom: 1px solid var(--line);
         padding: 16px 0;
       }
-      details summary {
+      #faq details summary {
         cursor: pointer;
         font-weight: 600;
         list-style: none;
         display: flex;
         justify-content: space-between;
       }
-      details summary::after {
+      #faq details summary::-webkit-details-marker {
+        display: none;
+      }
+      #faq details summary::after {
         content: "+";
         color: var(--muted);
         font-weight: 400;
       }
-      details[open] summary::after {
+      #faq details[open] summary::after {
         content: "–";
       }
-      details p {
+      #faq details p {
         color: var(--text-2);
         margin: 10px 0 0;
       }
@@ -831,14 +892,25 @@
       <a href="#progress">See progress →</a>
     </div>
 
-    <nav>
+    <nav aria-label="Primary">
       <div class="wrap">
         <a class="logo" href="#"><i>B</i>boci</a>
         <div class="links">
-          <a href="#benchmarks">Benchmarks</a>
-          <a href="#how">How it works</a>
-          <a href="#progress">Progress</a>
-          <a href="#install">Install</a>
+          <div class="nav-inline">
+            <a href="#benchmarks">Benchmarks</a>
+            <a href="#how">How it works</a>
+            <a href="#progress">Progress</a>
+            <a href="#install">Install</a>
+          </div>
+          <details class="nav-menu">
+            <summary class="btn sm nav-toggle">Menu</summary>
+            <div class="nav-list">
+              <a href="#benchmarks">Benchmarks</a>
+              <a href="#how">How it works</a>
+              <a href="#progress">Progress</a>
+              <a href="#install">Install</a>
+            </div>
+          </details>
           <a class="btn sm" href="https://github.com/neves/boci">GitHub</a>
         </div>
       </div>
@@ -1034,7 +1106,12 @@
               >
             </div>
           </div>
-          <div class="tablewrap">
+          <div
+            class="tablewrap"
+            tabindex="0"
+            role="region"
+            aria-label="Command benchmark timings"
+          >
             <table>
               <thead>
                 <tr>
@@ -1501,6 +1578,27 @@
       );
       io.observe(document.getElementById("race"));
       document.querySelectorAll(".stat").forEach((s) => io.observe(s));
+
+      // Mobile nav disclosure: close on link click, Escape, or outside click.
+      const navMenu = document.querySelector("nav .nav-menu");
+      if (navMenu) {
+        navMenu.querySelectorAll("a").forEach((link) =>
+          link.addEventListener("click", () => {
+            navMenu.open = false;
+          }),
+        );
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape" && navMenu.open) {
+            navMenu.open = false;
+            navMenu.querySelector("summary")?.focus();
+          }
+        });
+        document.addEventListener("click", (ev) => {
+          if (navMenu.open && !navMenu.contains(ev.target)) {
+            navMenu.open = false;
+          }
+        });
+      }
 
       // Theme toggle.
       document.getElementById("theme").addEventListener("click", (ev) => {

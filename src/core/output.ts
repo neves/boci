@@ -50,14 +50,12 @@ const sortedModelAttributes = new WeakMap<Model, SortedAttribute[]>();
 function getSortedModelAttributes(model: Model): SortedAttribute[] {
   let cached = sortedModelAttributes.get(model);
   if (cached) return cached;
-  cached = model.attributes.map(
-    ([name, fieldType, wire]): SortedAttribute => [
-      name.replaceAll("_", "-"),
-      name,
-      fieldType,
-      wire,
-    ],
-  );
+  cached = model.attributes.map(([name, fieldType, wire]): SortedAttribute => [
+    name.replaceAll("_", "-"),
+    name,
+    fieldType,
+    wire,
+  ]);
   cached.sort(([a], [b]) => compareCodepoints(a, b));
   sortedModelAttributes.set(model, cached);
   return cached;

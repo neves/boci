@@ -847,11 +847,10 @@ test("--query evaluates numeric float comparisons and still formats floats in JS
   };
 
   const { io, out } = invocation();
-  printResult(
-    io,
-    result(body, {}, { operation: op, responseModels: models }),
-    { query: "data[?cpus > `1`]", rc },
-  );
+  printResult(io, result(body, {}, { operation: op, responseModels: models }), {
+    query: "data[?cpus > `1`]",
+    rc,
+  });
   const text = out.join("");
   expect(text).toContain('"cpus": 4.0');
   expect(text).toContain("3.0");

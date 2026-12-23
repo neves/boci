@@ -865,6 +865,26 @@ test("--query evaluates numeric float comparisons and still formats floats in JS
     { query: "data[?cpus == `0`].name", rc },
   );
   expect(JSON.parse(zero.out.join(""))).toEqual(["small"]);
+
+  const keysRun = invocation();
+  printResult(
+    keysRun.io,
+    result(body, {}, { operation: op, responseModels: models }),
+    { query: "keys(data[0])", rc },
+  );
+  expect(JSON.parse(keysRun.out.join(""))).toEqual(["name", "cpus", "scores"]);
+
+  const typeErr = invocation();
+  expect(() =>
+    printResult(
+      typeErr.io,
+      result(body, {}, { operation: op, responseModels: models }),
+      { query: "keys(data)", rc },
+    ),
+  ).toThrow(Exit);
+  expect(typeErr.err.join("")).toContain(
+    "[{'name': 'small', 'cpus': 0, 'scores': [1, 2]}",
+  );
 });
 
 test("--output table preserves nested dict key order and formats floats", () => {

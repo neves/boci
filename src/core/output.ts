@@ -133,9 +133,12 @@ export function printResult(
   try {
     if (result.paginatedData) {
       const format = options.output ?? "json";
+      const hasQuery =
+        typeof options.query === "string" && options.query.length > 0;
+      const presort = format !== "table" && !hasQuery;
       const renderOpts: RenderModelOptions = {
-        sortKeys: format !== "table",
-        rawFloats: format !== "table" && !options.query,
+        sortKeys: presort,
+        rawFloats: presort,
       };
       const data = result.paginatedData.value;
       renderCliData(
@@ -319,9 +322,12 @@ function renderGeneratedResponse(
     emptyModel ||
     (Boolean(operation.responseType) && raw.trim().length > 0);
   const format = options.output ?? "json";
+  const hasQuery =
+    typeof options.query === "string" && options.query.length > 0;
+  const presort = format !== "table" && !hasQuery;
   const renderOpts: RenderModelOptions = {
-    sortKeys: format !== "table",
-    rawFloats: format !== "table" && !options.query,
+    sortKeys: presort,
+    rawFloats: presort,
   };
   let value: unknown;
   if (isWrappedCollectionAll && rawPages) {

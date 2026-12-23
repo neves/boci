@@ -1,9 +1,11 @@
 import { parseJsonBody } from "../../utils/parseJsonBody.ts";
 import { Exit } from "../../lib/io.ts";
+import type { ServiceClient } from "../../core/operation.ts";
 import { printResult, renderDocument, renderModel } from "../../core/output.ts";
 import type { CustomCommandContext } from "../../core/registry.ts";
 import {
   callCommand,
+  createCommandClient,
   outputOptions,
   listPages,
 } from "../../lib/custom-command.ts";
@@ -54,6 +56,7 @@ export async function runComputeInstanceListVnics(
   );
 
   const result: unknown[] = [];
+  let networkClient: ServiceClient | undefined;
   for (const item of attachments) {
     if (typeof item !== "object" || item === null) continue;
     const attachment = item as { lifecycleState?: unknown; vnicId?: unknown };
@@ -62,9 +65,19 @@ export async function runComputeInstanceListVnics(
       typeof attachment.vnicId !== "string"
     )
       continue;
-    const vnic = await callCommand(ctx, "network", VNIC_GET, {
+    networkClient ??= await createCommandClient(ctx, "network", VNIC_GET, {
       vnic_id: attachment.vnicId,
     });
+    const vnic = await callCommand(
+      ctx,
+      "network",
+      VNIC_GET,
+      {
+        vnic_id: attachment.vnicId,
+      },
+      undefined,
+      networkClient,
+    );
     if (vnic.response.status === 404) {
       ctx.io.err(
         `Either VNIC with ID ${attachment.vnicId} does not exist or you are not authorized to access it.\n`,

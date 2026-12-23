@@ -1,8 +1,10 @@
 import { Exit, type Invocation } from "../lib/io.ts";
 import {
   callOperation,
+  createServiceClient,
   type OperationCall,
   type OperationResult,
+  type ServiceClient,
 } from "./operation.ts";
 import { printResult, type OutputOptions } from "./output.ts";
 import type { ServiceSpec } from "./spec.ts";
@@ -146,12 +148,22 @@ export async function waitForState(
     io.err(`${getterError}\n`);
     throw new Exit(1);
   }
-  const poll = () =>
-    callOperation(io, {
+  let serviceClient: ServiceClient | undefined;
+  const poll = async () => {
+    serviceClient ??= await createServiceClient(io, {
+      client: call.spec.clients[getter.client] as Record<string, unknown>,
+      values: { [argument]: id },
+      rootValues: call.rootValues,
+      settings: call.settings,
+      index: call.index,
+    });
+    return callOperation(io, {
       ...call,
       command: { operation: getter },
       values: { [argument]: id },
+      serviceClient,
     });
+  };
   const maxWait = Number(call.values.max_wait_seconds ?? 1200);
   const maxInterval = Number(call.values.wait_interval_seconds ?? 30);
   let interval = 1;

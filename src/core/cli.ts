@@ -119,6 +119,7 @@ import {
 import {
   type GeneratedCommand,
   type OperationResult,
+  type ServiceClient,
   applyConfigEnvVars,
   confirmDeleteIfNeeded,
   confirmUpdateIfNeeded,
@@ -1419,6 +1420,7 @@ async function main(io: Invocation): Promise<void> {
                 if (call.endpoint === null) delete callRootValues.endpoint;
                 else callRootValues.endpoint = call.endpoint;
               }
+              let serviceClient: ServiceClient | undefined;
               return paginateSdkList({
                 mode: call.mode,
                 multipleKeys: call.multipleKeys,
@@ -1426,6 +1428,13 @@ async function main(io: Invocation): Promise<void> {
                 pageSize: call.pageSize,
                 kwArgs: call.kwArgs,
                 fetchPage: async (pageKwArgs) => {
+                  serviceClient ??= await createServiceClient(io, {
+                    client: spec.clients[op.client] as Record<string, unknown>,
+                    values: {},
+                    rootValues: callRootValues,
+                    settings: wrapperSettings,
+                    index,
+                  });
                   const result = await callSdkOperation(io, {
                     operation: op,
                     posArgs: [],
@@ -1434,6 +1443,7 @@ async function main(io: Invocation): Promise<void> {
                     settings: wrapperSettings,
                     spec,
                     index,
+                    serviceClient,
                   });
                   if (!result.response.ok)
                     return new ProgramServiceError(result);
@@ -1466,6 +1476,7 @@ async function main(io: Invocation): Promise<void> {
                 if (call.endpoint === null) delete callRootValues.endpoint;
                 else callRootValues.endpoint = call.endpoint;
               }
+              let serviceClient: ServiceClient | undefined;
               const outcome = await waitUntilResponse({
                 initial: wait.response.result,
                 property: wait.property,
@@ -1473,8 +1484,15 @@ async function main(io: Invocation): Promise<void> {
                 maxWaitSeconds: wait.maxWaitSeconds,
                 maxIntervalSeconds: wait.maxIntervalSeconds,
                 succeedOnNotFound: wait.succeedOnNotFound,
-                poll: () =>
-                  callSdkOperation(io, {
+                poll: async () => {
+                  serviceClient ??= await createServiceClient(io, {
+                    client: spec.clients[op.client] as Record<string, unknown>,
+                    values: {},
+                    rootValues: callRootValues,
+                    settings: wrapperSettings,
+                    index,
+                  });
+                  return callSdkOperation(io, {
                     operation: op,
                     posArgs: call.posArgs,
                     kwArgs: call.kwArgs,
@@ -1482,7 +1500,9 @@ async function main(io: Invocation): Promise<void> {
                     settings: wrapperSettings,
                     spec,
                     index,
-                  }),
+                    serviceClient,
+                  });
+                },
               });
               switch (outcome.kind) {
                 case "response":

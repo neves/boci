@@ -55,7 +55,7 @@ describe("transfer progress tracker", () => {
 
     tracker.update(256 * 1024);
     expect(harness.errChunks).toHaveLength(1);
-    expect(harness.errChunks[0]).toStartWith("\rDownloading object [");
+    expect(harness.errChunks[0] ?? "").toStartWith("\rDownloading object [");
     expect(harness.errChunks[0]).toContain("25%");
     expect(harness.errChunks[0]).toContain("256.0 KiB/1.0 MiB");
     expect(harness.errChunks[0]).toContain("ETA");

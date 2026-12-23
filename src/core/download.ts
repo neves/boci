@@ -50,7 +50,12 @@ export async function writeDownload(
           nonTtyStream: "none",
         })
       : undefined;
-  if (showProgress && !toStdout && !progress?.isLive && totalBytes !== undefined)
+  if (
+    showProgress &&
+    !toStdout &&
+    !progress?.isLive &&
+    totalBytes !== undefined
+  )
     io.out("Downloading file\n");
   const decoder = new TextDecoder();
   let fd: number | undefined;

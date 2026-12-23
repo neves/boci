@@ -58,11 +58,7 @@ export function formatEta(seconds: number): string {
 /** Resolves terminal column width from io.columns(), env.COLUMNS, or default 80. */
 export function resolveTerminalColumns(io: Invocation): number {
   const direct = io.columns();
-  if (
-    typeof direct === "number" &&
-    Number.isFinite(direct) &&
-    direct > 0
-  ) {
+  if (typeof direct === "number" && Number.isFinite(direct) && direct > 0) {
     return Math.floor(direct);
   }
   const envCols = io.env.COLUMNS;
@@ -88,13 +84,23 @@ export function formatProgressLine(params: {
   elapsedMs: number;
   maxWidth: number;
 }): string {
-  const { label, transferredBytes, sessionBytes, totalBytes, elapsedMs, maxWidth } =
-    params;
+  const {
+    label,
+    transferredBytes,
+    sessionBytes,
+    totalBytes,
+    elapsedMs,
+    maxWidth,
+  } = params;
   const elapsedSec = elapsedMs > 0 ? elapsedMs / 1000 : 0;
   const bytesPerSec = elapsedSec > 0 ? sessionBytes / elapsedSec : 0;
   const rateStr = formatRate(bytesPerSec);
 
-  if (totalBytes !== undefined && Number.isFinite(totalBytes) && totalBytes > 0) {
+  if (
+    totalBytes !== undefined &&
+    Number.isFinite(totalBytes) &&
+    totalBytes > 0
+  ) {
     const clamped = Math.min(Math.max(0, transferredBytes), totalBytes);
     const ratio = Math.min(1, Math.max(0, clamped / totalBytes));
     const pct = clamped >= totalBytes ? 100 : Math.floor(ratio * 100);

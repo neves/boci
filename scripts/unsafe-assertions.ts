@@ -26,8 +26,18 @@
 // (`{ any: string }`) are not assertions and are ignored. An assertion
 // whose type mentions any/never anywhere (`as any[]`, `as Array<never>`,
 // `as Record<string, any>`) counts, so wrapping does not evade the budget.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  collectTreeFiles,
+  compareStrings,
+  normalizePath,
+  parseBaselineEnvelope,
+  pruneBaseline,
+  runRatchetCli,
+  serializeBaseline,
+  validateBaselineShape,
+} from "./ratchet-baseline-lib.ts";
 import {
   tokenizeSource,
   type SourceFile,
@@ -75,20 +85,6 @@ const RULES: UnsafeAssertionRule[] = [
 const SCAN_DIRS = ["src", "scripts", "test", "bench"];
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"];
 const SKIP_SEGMENTS = new Set(["node_modules", "dist", ".build"]);
-
-function normalizePath(path: string): string {
-  const segments: string[] = [];
-  for (const segment of path.replaceAll("\\", "/").split("/")) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") segments.pop();
-    else segments.push(segment);
-  }
-  return segments.join("/");
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
 
 function entryKey(entry: {
   path: string;
@@ -519,34 +515,22 @@ export function inventoryUnsafeAssertions(
 function baselineShapeViolations(
   baseline: UnsafeAssertionBaselineEntry[],
 ): string[] {
-  const violations: string[] = [];
-  let previous: UnsafeAssertionBaselineEntry | undefined;
-  for (const entry of baseline) {
-    const label = `${BASELINE_RELATIVE_PATH}: entry ${JSON.stringify(entry)}`;
-    if (!RULES.includes(entry.rule)) {
-      violations.push(`${label} has an unknown rule`);
-    }
-    if (!Number.isInteger(entry.count) || entry.count < 1) {
-      violations.push(`${label} must have a positive integer count`);
-    }
-    if (
-      entry.path !== normalizePath(entry.path) ||
-      entry.path.startsWith("../") ||
-      entry.path === ""
-    ) {
-      violations.push(`${label} must have a normalized relative path`);
-    }
-    if (entry.context.trim() === "") {
-      violations.push(`${label} must record its local syntax context`);
-    }
-    if (previous && compareEntries(previous, entry) >= 0) {
-      violations.push(
-        `${BASELINE_RELATIVE_PATH}: entries must be sorted by path, rule and context with no duplicates (out of order at ${entry.path} ${entry.rule})`,
-      );
-    }
-    previous = entry;
-  }
-  return violations;
+  return validateBaselineShape(baseline, {
+    baselinePath: BASELINE_RELATIVE_PATH,
+    compareEntries,
+    formatOutOfOrder: (entry) =>
+      `${BASELINE_RELATIVE_PATH}: entries must be sorted by path, rule and context with no duplicates (out of order at ${entry.path} ${entry.rule})`,
+    validateEntry: (entry, label) => {
+      const violations: string[] = [];
+      if (!RULES.includes(entry.rule)) {
+        violations.push(`${label} has an unknown rule`);
+      }
+      if (entry.context.trim() === "") {
+        violations.push(`${label} must record its local syntax context`);
+      }
+      return violations;
+    },
+  });
 }
 
 /**
@@ -601,103 +585,48 @@ export function checkUnsafeAssertions(
   return violations;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Parses and shape-checks the checked-in baseline. Throws on bad input. */
 export function parseUnsafeAssertionBaseline(text: string): {
   note?: string;
   entries: UnsafeAssertionBaselineEntry[];
 } {
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: must be a JSON object`);
-  }
-  for (const key of Object.keys(parsed)) {
-    if (!["version", "note", "entries"].includes(key)) {
-      throw new Error(`${BASELINE_RELATIVE_PATH}: unknown field "${key}"`);
-    }
-  }
-  if (parsed.version !== 1) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: version must be 1`);
-  }
-  if (parsed.note !== undefined && typeof parsed.note !== "string") {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: note must be a string`);
-  }
-  if (!Array.isArray(parsed.entries)) {
-    throw new Error(`${BASELINE_RELATIVE_PATH}: entries must be an array`);
-  }
-  const entries: UnsafeAssertionBaselineEntry[] = [];
-  for (const raw of parsed.entries) {
-    if (!isRecord(raw)) {
-      throw new Error(
-        `${BASELINE_RELATIVE_PATH}: every entry must be an object`,
-      );
-    }
-    for (const key of Object.keys(raw)) {
-      if (!["path", "rule", "context", "count"].includes(key)) {
+  return parseBaselineEnvelope(text, {
+    baselinePath: BASELINE_RELATIVE_PATH,
+    allowedEntryFields: ["path", "rule", "context", "count"],
+    parseEntry: (raw) => {
+      if (
+        typeof raw.path !== "string" ||
+        typeof raw.rule !== "string" ||
+        typeof raw.context !== "string" ||
+        typeof raw.count !== "number"
+      ) {
         throw new Error(
-          `${BASELINE_RELATIVE_PATH}: entry has unknown field "${key}"`,
+          `${BASELINE_RELATIVE_PATH}: entries need string path/rule/context and numeric count`,
         );
       }
-    }
-    if (
-      typeof raw.path !== "string" ||
-      typeof raw.rule !== "string" ||
-      typeof raw.context !== "string" ||
-      typeof raw.count !== "number"
-    ) {
-      throw new Error(
-        `${BASELINE_RELATIVE_PATH}: entries need string path/rule/context and numeric count`,
-      );
-    }
-    entries.push({
-      path: raw.path,
-      rule: raw.rule as UnsafeAssertionRule,
-      context: raw.context,
-      count: raw.count,
-    });
-  }
-  const shape = baselineShapeViolations(entries);
-  if (shape.length > 0) throw new Error(shape.join("\n"));
-  return {
-    note: typeof parsed.note === "string" ? parsed.note : undefined,
-    entries,
-  };
+      return {
+        path: raw.path,
+        rule: raw.rule as UnsafeAssertionRule,
+        context: raw.context,
+        count: raw.count,
+      };
+    },
+    validateShape: baselineShapeViolations,
+  });
 }
 
 export function serializeUnsafeAssertionBaseline(
   entries: UnsafeAssertionBaselineEntry[],
   note: string = BASELINE_NOTE,
 ): string {
-  return `${JSON.stringify({ version: 1, note, entries }, null, 2)}\n`;
+  return serializeBaseline(entries, note);
 }
 
-function collectTreeFiles(root: string): SourceFile[] {
-  const files: SourceFile[] = [];
-  const consider = (path: string) => {
-    if (!SOURCE_EXTENSIONS.some((ext) => path.toLowerCase().endsWith(ext))) {
-      return;
-    }
-    if (path.split("/").some((segment) => SKIP_SEGMENTS.has(segment))) return;
-    files.push({ path, text: readFileSync(join(root, path), "utf8") });
-  };
-  for (const dir of SCAN_DIRS) {
-    const abs = join(root, dir);
-    if (!existsSync(abs)) continue;
-    for (const rel of readdirSync(abs, { recursive: true })) {
-      consider(`${dir}/${String(rel).replaceAll("\\", "/")}`);
-    }
-  }
-  if (existsSync(root)) {
-    for (const rel of readdirSync(root)) {
-      consider(String(rel).replaceAll("\\", "/"));
-    }
-  }
-  files.sort((a, b) => compareStrings(a.path, b.path));
-  return files;
-}
+const TREE_OPTIONS = {
+  scanDirs: SCAN_DIRS,
+  extensions: SOURCE_EXTENSIONS,
+  skipSegments: SKIP_SEGMENTS,
+};
 
 /** Checks the actual tree under `root` against its checked-in baseline. */
 export function checkUnsafeAssertionTree(root: string): {
@@ -706,7 +635,7 @@ export function checkUnsafeAssertionTree(root: string): {
   assertions: number;
   inventory: UnsafeAssertionBaselineEntry[];
 } {
-  const files = collectTreeFiles(root);
+  const files = collectTreeFiles(root, TREE_OPTIONS);
   const inventory = inventoryUnsafeAssertions(files);
   const assertions = inventory.reduce((sum, entry) => sum + entry.count, 0);
   let baseline: UnsafeAssertionBaselineEntry[];
@@ -734,57 +663,25 @@ export function checkUnsafeAssertionTree(root: string): {
 
 if (import.meta.main) {
   const root = join(import.meta.dir, "..");
-  const args = Bun.argv.slice(2);
-  const prune = args.includes("--prune-baseline");
-  const unknown = args.filter((arg) => arg !== "--prune-baseline");
-  if (unknown.length > 0) {
-    console.error(
-      `unsafe assertions: unknown argument(s) ${unknown.join(", ")} — usage: bun scripts/unsafe-assertions.ts [--prune-baseline]`,
-    );
-    process.exit(2);
-  }
-  if (prune) {
-    // Shrink-only: entries are capped at what the tree still contains, so
-    // pruning can never budget a new cast.
-    const files = collectTreeFiles(root);
-    const actual = new Map(
-      inventoryUnsafeAssertions(files).map((entry) => [
-        entryKey(entry),
-        entry.count,
-      ]),
-    );
-    const baseline = parseUnsafeAssertionBaseline(
-      readFileSync(join(root, BASELINE_RELATIVE_PATH), "utf8"),
-    );
-    const kept = baseline.entries
-      .map((entry) => ({
-        ...entry,
-        count: Math.min(entry.count, actual.get(entryKey(entry)) ?? 0),
-      }))
-      .filter((entry) => entry.count > 0);
-    const removed =
-      baseline.entries.reduce((sum, e) => sum + e.count, 0) -
-      kept.reduce((sum, e) => sum + e.count, 0);
-    if (removed > 0) {
-      writeFileSync(
-        join(root, BASELINE_RELATIVE_PATH),
-        serializeUnsafeAssertionBaseline(kept, baseline.note),
-      );
-    }
-    console.log(
-      `unsafe assertions: pruned ${removed} stale baseline occurrence(s); ${kept.length} entr${kept.length === 1 ? "y" : "ies"} remain(s)`,
-    );
-  }
-  const { violations, scannedFiles, assertions } =
-    checkUnsafeAssertionTree(root);
-  for (const violation of violations) console.error(violation);
-  if (violations.length > 0) {
-    console.error(
-      `unsafe assertions: ${violations.length} violation(s) — new as-any/as-never casts are not budgeted; see ${BASELINE_RELATIVE_PATH}`,
-    );
-    process.exit(1);
-  }
-  console.log(
-    `unsafe assertions: ${assertions} reviewed occurrence(s) match the baseline across ${scannedFiles} scanned file(s); no new unsafe casts`,
-  );
+  runRatchetCli({
+    label: "unsafe assertions",
+    scriptPath: "scripts/unsafe-assertions.ts",
+    onPrune: () => {
+      const { removed, remaining } = pruneBaseline({
+        baselinePath: join(root, BASELINE_RELATIVE_PATH),
+        emptyPolicy: "write-empty",
+        parseBaseline: parseUnsafeAssertionBaseline,
+        serializeBaseline: serializeUnsafeAssertionBaseline,
+        entryKey,
+        collectInventory: () =>
+          inventoryUnsafeAssertions(collectTreeFiles(root, TREE_OPTIONS)),
+      });
+      return `unsafe assertions: pruned ${removed} stale baseline occurrence(s); ${remaining} entr${remaining === 1 ? "y" : "ies"} remain(s)`;
+    },
+    check: () => checkUnsafeAssertionTree(root),
+    formatFailure: (count) =>
+      `unsafe assertions: ${count} violation(s) — new as-any/as-never casts are not budgeted; see ${BASELINE_RELATIVE_PATH}`,
+    formatSuccess: ({ assertions, scannedFiles }) =>
+      `unsafe assertions: ${assertions} reviewed occurrence(s) match the baseline across ${scannedFiles} scanned file(s); no new unsafe casts`,
+  });
 }

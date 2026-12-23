@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ import {
   parseWhoamiUserCsv,
   setPosixMode,
   setWindowsAclRunnerForTest,
+  setWindowsFsOpsForTest,
 } from "../../src/lib/posixMode.ts";
 
 const originalPlatform = process.platform;
@@ -29,6 +31,7 @@ const FAKE_USER = {
 afterEach(() => {
   Object.defineProperty(process, "platform", { value: originalPlatform });
   setWindowsAclRunnerForTest(undefined);
+  setWindowsFsOpsForTest(undefined);
   if (root) {
     try {
       chmodSync(join(root, "mode-directory"), 0o700);
@@ -174,4 +177,86 @@ test("parseIcaclsOutput and icaclsEntriesToPosixMode report overly permissive AC
   expect(args).toContain(`*${FAKE_USER.sid}:(F)`);
   expect(args).toContain("*S-1-5-11:(R)");
   expect(args).not.toContain("*S-1-1-0:(R)");
+});
+
+test("Windows setPosixMode restores 0o700 after 0o500 and 0o000 when NTFS denies chmodSync/statSync", () => {
+  root = mkdtempSync(join(tmpdir(), "boci-posix-mode-"));
+  const dirPath = join(root, "mode-directory");
+  mkdirSync(dirPath);
+  Object.defineProperty(process, "platform", { value: "win32" });
+
+  const state: { acl: "full" | "rx" | "empty" } = { acl: "full" };
+  const events: string[] = [];
+
+  setWindowsAclRunnerForTest((cmd) => {
+    if (cmd[0] === "whoami") {
+      return {
+        exitCode: 0,
+        stdout: `"${FAKE_USER.accountName}","${FAKE_USER.sid}"\r\n`,
+        stderr: "",
+      };
+    }
+    if (cmd[0] === "icacls" && cmd.length === 2) {
+      const acl =
+        state.acl === "full"
+          ? `${dirPath} ${FAKE_USER.accountName}:(OI)(CI)(F)\r\n\r\n`
+          : state.acl === "rx"
+            ? `${dirPath} ${FAKE_USER.accountName}:(OI)(CI)(RX)\r\n\r\n`
+            : `${dirPath} \r\n\r\nSuccessfully processed 1 files; Failed processing 0 files\r\n`;
+      return { exitCode: 0, stdout: acl, stderr: "" };
+    }
+    if (cmd[0] === "icacls") {
+      if (cmd.some((a) => a.endsWith(":(OI)(CI)(F)") || a.endsWith(":(F)"))) {
+        state.acl = "full";
+        events.push("icacls:full");
+      } else if (cmd.some((a) => a.endsWith(":(OI)(CI)(RX)"))) {
+        state.acl = "rx";
+        events.push("icacls:rx");
+      } else {
+        state.acl = "empty";
+        events.push("icacls:empty");
+      }
+      return { exitCode: 0, stdout: "processed", stderr: "" };
+    }
+    return { exitCode: 1, stdout: "", stderr: "unexpected" };
+  });
+
+  setWindowsFsOpsForTest({
+    chmodSync(p, mode) {
+      events.push(`chmod:${mode.toString(8)}`);
+      if (state.acl !== "full") {
+        throw Object.assign(new Error("EACCES: permission denied"), {
+          code: "EACCES",
+        });
+      }
+      chmodSync(p, mode);
+    },
+    statSync(p) {
+      if (state.acl === "empty") {
+        throw Object.assign(new Error("EACCES: permission denied"), {
+          code: "EACCES",
+        });
+      }
+      return statSync(p);
+    },
+  });
+
+  setPosixMode(dirPath, 0o500);
+  expect(state.acl).toBe("rx");
+  expect(getPosixMode(dirPath)).toBe(0o500);
+
+  events.length = 0;
+  setPosixMode(dirPath, 0o700);
+  expect(state.acl).toBe("full");
+  expect(events).toEqual(["icacls:full", "chmod:700"]);
+  expect(getPosixMode(dirPath)).toBe(0o700);
+
+  setPosixMode(dirPath, 0o000);
+  expect(state.acl).toBe("empty");
+
+  events.length = 0;
+  setPosixMode(dirPath, 0o700);
+  expect(state.acl).toBe("full");
+  expect(events).toEqual(["icacls:full", "icacls:full", "chmod:700"]);
+  expect(getPosixMode(dirPath)).toBe(0o700);
 });

@@ -36,7 +36,18 @@ function defaultWindowsRunner(cmd: string[]): WindowsCommandResult {
   };
 }
 
+export type WindowsFsOps = {
+  chmodSync: (path: string, mode: number) => void;
+  statSync: (path: string) => { isDirectory(): boolean };
+};
+
+const defaultWindowsFsOps: WindowsFsOps = {
+  chmodSync: (path, mode) => chmodSync(path, mode),
+  statSync: (path) => statSync(path),
+};
+
 let windowsRunner: WindowsCommandRunner = defaultWindowsRunner;
+let windowsFsOps: WindowsFsOps = defaultWindowsFsOps;
 let cachedWindowsUser: WindowsUserIdentity | undefined;
 
 /** Override the Windows command runner (`icacls`/`whoami`) for unit tests. */
@@ -45,6 +56,11 @@ export function setWindowsAclRunnerForTest(
 ): void {
   windowsRunner = runner ?? defaultWindowsRunner;
   cachedWindowsUser = undefined;
+}
+
+/** Override Windows `chmodSync`/`statSync` operations for unit tests. */
+export function setWindowsFsOpsForTest(ops: WindowsFsOps | undefined): void {
+  windowsFsOps = ops ?? defaultWindowsFsOps;
 }
 
 /** Parse `whoami /user /fo csv /nh` output into `{ accountName, sid }`. */
@@ -282,6 +298,13 @@ export function icaclsEntriesToPosixMode(
   return (ownerBits << 6) | (groupBits << 3) | otherBits;
 }
 
+function isAccessDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== "object" || !("code" in err)) {
+    return false;
+  }
+  return err.code === "EACCES" || err.code === "EPERM";
+}
+
 /**
  * Set POSIX permission bits (`mode & 0o777`) on `path`.
  * On Windows, enforces real NTFS ACLs via `icacls` (disabling inheritance and
@@ -289,12 +312,39 @@ export function icaclsEntriesToPosixMode(
  */
 export function setPosixMode(path: string, mode: number): void {
   const masked = mode & 0o777;
-  chmodSync(path, masked);
   if (process.platform !== "win32") {
+    chmodSync(path, masked);
     return;
   }
-  const st = statSync(path);
+  const ownerWritable = (masked & 0o200) !== 0;
+  if (!ownerWritable) {
+    try {
+      windowsFsOps.chmodSync(path, masked);
+    } catch (err) {
+      if (!isAccessDeniedError(err)) {
+        throw err;
+      }
+    }
+  }
   const user = getCurrentWindowsUser();
+  let isDirectory: boolean;
+  try {
+    isDirectory = windowsFsOps.statSync(path).isDirectory();
+  } catch (err) {
+    if (!isAccessDeniedError(err)) {
+      throw err;
+    }
+    const unlockRes = windowsRunner([
+      "icacls",
+      path,
+      "/grant:r",
+      `*${user.sid}:(F)`,
+    ]);
+    if (unlockRes.exitCode !== 0) {
+      throw err;
+    }
+    isDirectory = windowsFsOps.statSync(path).isDirectory();
+  }
   const inspectRes = windowsRunner(["icacls", path]);
   const existingPrincipals =
     inspectRes.exitCode === 0
@@ -303,7 +353,7 @@ export function setPosixMode(path: string, mode: number): void {
   const args = buildIcaclsSetArgs(
     path,
     masked,
-    st.isDirectory(),
+    isDirectory,
     user,
     existingPrincipals,
   );
@@ -312,6 +362,9 @@ export function setPosixMode(path: string, mode: number): void {
     throw new Error(
       `Failed to set Windows ACL permissions on ${path}: ${setRes.stderr.trim() || setRes.stdout.trim() || `exit ${setRes.exitCode}`}`,
     );
+  }
+  if (ownerWritable) {
+    windowsFsOps.chmodSync(path, masked);
   }
 }
 

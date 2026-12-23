@@ -1,7 +1,14 @@
 // Object Storage custom commands (`oci os object ...`), matching
 // services/object_storage/src/oci_cli_object_storage/objectstorage_cli_extended.py.
-import { closeSync, existsSync, mkdirSync, openSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { dirname, resolve } from "node:path";
 import { expandUser } from "../../core/config.ts";
 import { checkDirectoryWritable } from "../../lib/accessibility.ts";
 import { Exit, type Invocation } from "../../lib/io.ts";
@@ -28,10 +35,10 @@ import {
   formatBulkProgressLabel,
   normalizeStringArray,
   promptOverwriteChoice,
-  pyDirname,
   pyPathJoin,
   readEncryptionKeyHeaders,
   readResponseBytes,
+  resolveContainedDownloadPath,
   resolveOsNamespace,
   stripQuery,
   usageError,
@@ -114,6 +121,7 @@ export async function runOsObjectBulkDownload(
       );
     }
   }
+  const canonicalDestDir = realpathSync(resolvedDestDir);
 
   const sseHeaders =
     typeof values.encryption_key_file === "string"
@@ -422,7 +430,18 @@ export async function runOsObjectBulkDownload(
       const fullFilePath = pyPathJoin(expandedDirectory, relativeName);
       if (!shouldInclude(fullFilePath)) continue;
 
-      const resolvedFilePath = resolve(io.cwd, fullFilePath);
+      let resolvedFilePath: string;
+      try {
+        resolvedFilePath = resolveContainedDownloadPath(
+          canonicalDestDir,
+          relativeName,
+        );
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        downloadFailures[rawName] = message;
+        if (dryRun || debug) io.err(`${message}\n`);
+        continue;
+      }
       if (existsSync(resolvedFilePath)) {
         if (statSync(resolvedFilePath).isDirectory()) {
           skippedObjects.push(rawName);
@@ -466,12 +485,11 @@ export async function runOsObjectBulkDownload(
       }
     } else {
       for (const obj of toDownload) {
-        const dirForFile = pyDirname(obj.fullFilePath);
-        if (dirForFile) {
-          const resolvedDirForFile = resolve(io.cwd, dirForFile);
-          if (!existsSync(resolvedDirForFile)) {
-            mkdirSync(resolvedDirForFile, { recursive: true });
-          }
+        const resolvedDirForFile = obj.objectName.endsWith("/")
+          ? obj.resolvedFilePath
+          : dirname(obj.resolvedFilePath);
+        if (resolvedDirForFile && !existsSync(resolvedDirForFile)) {
+          mkdirSync(resolvedDirForFile, { recursive: true });
         }
         const p = downloadOneObject(obj);
         inFlight.add(p);
@@ -486,7 +504,12 @@ export async function runOsObjectBulkDownload(
     keepPaginating = pageNextStart !== undefined;
   }
 
-  if (dryRun) return;
+  if (dryRun) {
+    if (Object.keys(downloadFailures).length > 0) {
+      throw new Exit(1);
+    }
+    return;
+  }
 
   await Promise.all(inFlight);
 

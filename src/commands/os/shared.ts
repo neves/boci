@@ -11,7 +11,7 @@ import {
   realpathSync,
   statSync,
 } from "node:fs";
-import { extname, resolve } from "node:path";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { writeAllBytes } from "../../utils/byte-writer.ts";
 import { REFERENCE_SDK_VERSION } from "../../core/version.ts";
 import { normalizePosixPath } from "../../utils/posixPath.ts";
@@ -535,6 +535,104 @@ export function pyPathJoin(base: string, rel: string): string {
   if (rel.startsWith("/")) return rel;
   if (!base || base.endsWith("/")) return `${base}${rel}`;
   return `${base}/${rel}`;
+}
+
+function isContainedPath(
+  canonicalRoot: string,
+  candidatePath: string,
+): boolean {
+  const rel = relative(canonicalRoot, candidatePath);
+  if (rel === "") return true;
+  return (
+    rel !== ".." &&
+    !rel.startsWith(`..${sep}`) &&
+    !rel.startsWith("../") &&
+    !rel.startsWith("..\\") &&
+    !isAbsolute(rel)
+  );
+}
+
+export function resolveContainedDownloadPath(
+  resolvedRootDir: string,
+  relativeName: string,
+): string {
+  const canonicalRoot = realpathSync(resolvedRootDir);
+
+  if (relativeName.includes("\0")) {
+    throw new Error(
+      `Refusing to write object with NUL byte in path: ${relativeName}`,
+    );
+  }
+  if (relativeName.length === 0) {
+    throw new Error("Refusing to write object with empty destination path");
+  }
+  if (
+    relativeName.startsWith("/") ||
+    relativeName.startsWith("\\") ||
+    /^[a-zA-Z]:/.test(relativeName)
+  ) {
+    throw new Error(
+      `Refusing to write object outside destination directory: ${relativeName}`,
+    );
+  }
+
+  const rawSegments = relativeName.split(/[\\/]/);
+  if (rawSegments.includes("..")) {
+    throw new Error(
+      `Refusing to write object outside destination directory: ${relativeName}`,
+    );
+  }
+
+  const resolvedTarget = resolve(canonicalRoot, relativeName);
+  const rel = relative(canonicalRoot, resolvedTarget);
+  if (rel === "" || !isContainedPath(canonicalRoot, resolvedTarget)) {
+    throw new Error(
+      `Refusing to write object outside destination directory: ${relativeName}`,
+    );
+  }
+
+  const segments = rel.split(/[\\/]/).filter((s) => s.length > 0);
+  let cur = canonicalRoot;
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (seg === undefined) continue;
+    cur = join(cur, seg);
+    let st: ReturnType<typeof lstatSync>;
+    try {
+      st = lstatSync(cur);
+    } catch (err) {
+      if (
+        err &&
+        typeof err === "object" &&
+        "code" in err &&
+        (err.code === "ENOENT" || err.code === "ENOTDIR")
+      ) {
+        break;
+      }
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      let realCur: string;
+      try {
+        realCur = realpathSync(cur);
+      } catch {
+        throw new Error(
+          `Refusing to write object through unresolvable symlink outside destination directory: ${relativeName}`,
+        );
+      }
+      const isLeaf = i === segments.length - 1;
+      if (
+        !isContainedPath(canonicalRoot, realCur) ||
+        (isLeaf && relative(canonicalRoot, realCur) === "")
+      ) {
+        throw new Error(
+          `Refusing to write object through symlink outside destination directory: ${relativeName}`,
+        );
+      }
+    }
+  }
+
+  return resolvedTarget;
 }
 
 /** Matches Python 3 `fnmatch.translate` (POSIX case-sensitive, `*` crosses `/`). */

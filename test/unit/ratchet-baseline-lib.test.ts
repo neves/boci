@@ -318,10 +318,10 @@ test("ratchet-baseline-lib: parseRatchetCliArgs recognizes --prune-baseline and 
     prune: true,
     unknown: [],
   });
-  expect(
-    parseRatchetCliArgs(["--prune-baseline", "--bogus", "extra"]),
-  ).toEqual({
-    prune: true,
-    unknown: ["--bogus", "extra"],
-  });
+  expect(parseRatchetCliArgs(["--prune-baseline", "--bogus", "extra"])).toEqual(
+    {
+      prune: true,
+      unknown: ["--bogus", "extra"],
+    },
+  );
 });

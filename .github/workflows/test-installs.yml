@@ -9,7 +9,10 @@ jobs:
     steps:
       - name: Test curl installer
         run: |
-          curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh
+          output="$(curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh)"
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -Fq 'not in your PATH'
+          printf '%s\n' "$output" | grep -Fq 'export PATH='
           ~/.local/bin/boci --version
 
       - uses: actions/setup-node@v7
@@ -39,7 +42,10 @@ jobs:
     steps:
       - name: Test curl installer
         run: |
-          curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh
+          output="$(curl -fsSL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/neves/boci/main/site/install.sh | sh)"
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -Fq 'not in your PATH'
+          printf '%s\n' "$output" | grep -Fq 'export PATH='
           ~/.local/bin/boci --version
 
       - name: Test Homebrew
@@ -72,10 +78,24 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - name: Test PowerShell installer
+      - name: Test PowerShell installer (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $output = (irm https://raw.githubusercontent.com/neves/boci/main/site/install.ps1 | iex) -join "`n"
+          Write-Output $output
+          if ($output -notmatch 'not in your PATH') { throw "Expected PATH guidance in Windows PowerShell 5.1 installer output" }
+          if ($output -notmatch '\$env:PATH') { throw "Expected session PATH command in Windows PowerShell 5.1 installer output" }
+          if ($output -notmatch 'SetEnvironmentVariable') { throw "Expected persistent PATH command in Windows PowerShell 5.1 installer output" }
+          & "$HOME\.local\bin\boci.exe" --version
+
+      - name: Test PowerShell installer (pwsh)
         shell: pwsh
         run: |
-          irm https://raw.githubusercontent.com/neves/boci/main/site/install.ps1 | iex
+          $output = (irm https://raw.githubusercontent.com/neves/boci/main/site/install.ps1 | iex) -join "`n"
+          Write-Output $output
+          if ($output -notmatch 'not in your PATH') { throw "Expected PATH guidance in pwsh installer output" }
+          if ($output -notmatch '\$env:PATH') { throw "Expected session PATH command in pwsh installer output" }
+          if ($output -notmatch 'SetEnvironmentVariable') { throw "Expected persistent PATH command in pwsh installer output" }
           & "$HOME\.local\bin\boci.exe" --version
 
       - name: Test Scoop

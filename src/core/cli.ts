@@ -252,14 +252,20 @@ async function main(io: Invocation): Promise<void> {
       showStock(io, usageFor(e, rootUsage), e.message);
     throw e;
   }
-  // Root params in Click's processing order: eager first (--version exits here), then type
-  // conversion. Errors still use the stock display: the root callback hasn't run yet.
-  // TODO(rung 0): --release-info, --latest-version, --cli-rc-file, --generate-*-json-input.
+  // Root params in Click's processing order (ADR 0003): eager flags first, then type conversion.
   const rootValues: Record<string, unknown> = {};
   for (const p of processingOrder(root.order, index.globalParams)) {
     if (p.name === "version" && root.opts.version !== undefined) {
       io.out(`${REFERENCE_VERSION}\n`);
       throw new Exit(0);
+    }
+    if (p.name === "latest_version" && root.opts.latest_version === true) {
+      const { runLatestVersion } = await import("../lib/oci-release.ts");
+      await runLatestVersion(io);
+    }
+    if (p.name === "release_info" && root.opts.release_info === true) {
+      const { runReleaseInfo } = await import("../lib/oci-release.ts");
+      await runReleaseInfo(io);
     }
     if (root.opts[p.name] === undefined) continue;
     try {

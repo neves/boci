@@ -469,6 +469,13 @@ export type ExtensionCommandHandler = (
 
 export const EXTENSION_HANDLERS = new Map<string, ExtensionCommandHandler>([
   [
+    "info",
+    async (io, args, helpRequested) => {
+      const { runInfo } = await import("../commands/info.ts");
+      return runInfo(io, args, helpRequested);
+    },
+  ],
+  [
     "update",
     async (io, args, helpRequested) => {
       const { runUpdate } = await import("../commands/update.ts");

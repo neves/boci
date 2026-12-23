@@ -27,7 +27,7 @@ export type ComputedLoad = {
 export type SourceFile = { path: string; text: string };
 
 const BUILTINS = new Set(builtinModules);
-const SOURCE_EXTENSIONS = [
+export const SOURCE_EXTENSIONS = [
   ".ts",
   ".tsx",
   ".mts",
@@ -42,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function packageRoot(specifier: string): string {
+export function packageRoot(specifier: string): string {
   const parts = specifier.split("/");
   return specifier.startsWith("@") && parts.length > 1
     ? `${parts[0]}/${parts[1]}`
@@ -173,7 +173,7 @@ export function checkRuntimeManifest(manifest: unknown): string[] {
   return violations;
 }
 
-function mappingLeaves(target: unknown): (string | null)[] {
+export function mappingLeaves(target: unknown): (string | null)[] {
   if (typeof target === "string" || target === null) return [target];
   if (Array.isArray(target)) return target.flatMap(mappingLeaves);
   if (isRecord(target)) return Object.values(target).flatMap(mappingLeaves);

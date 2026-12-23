@@ -457,6 +457,11 @@ describe.skipIf(process.platform !== "win32")(
           BOCI_RELEASE_BASE_URL: `http://127.0.0.1:${server.port}`,
         });
 
+        if (result.exitCode !== 0) {
+          throw new Error(
+            `${shellExe} exited with ${result.exitCode}: ${result.stderr || result.stdout}`,
+          );
+        }
         expect(result.exitCode).toBe(0);
         expect(binaryRequests).toBe(2);
         expect(result.stdout).toContain("not in your PATH");
@@ -556,8 +561,7 @@ describe("test-installs workflow coverage", () => {
     expect(raw).toContain("shell: pwsh");
 
     const yamlParser = Reflect.get(Bun, "YAML") as
-      | { parse: (input: string) => unknown }
-      | undefined;
+      { parse: (input: string) => unknown } | undefined;
     if (!yamlParser) {
       expect(raw).toContain("not in your PATH");
       expect(raw).toContain("export PATH=");

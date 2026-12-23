@@ -254,4 +254,4 @@ The Linux x64 glibc executable is about 59 MiB. Bun compiles its code ahead of t
 
 ### Which OCI CLI version does boci match?
 
-boci 0.0.4 matches OCI CLI 3.98.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.98.0`. See the [0.0.3 changelog](CHANGELOG.md#003---2026-12-19) for new commands and removed flags.
+boci 0.0.4 matches OCI CLI 3.99.0. For compatibility with scripts that check the OCI CLI version, `boci --version` prints `3.99.0`. Run `boci info` (or `boci info --json`) offline to inspect both the `boci` version and the matching Reference OCI CLI and SDK versions. See the [changelog](CHANGELOG.md) for new commands and removed flags.

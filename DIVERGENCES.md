@@ -135,7 +135,7 @@ Every entry needs a reason. An entry marked **unresolved** is one the loop gave 
 
 - **Invocation:** `oci --help` (and `-h`, `-?`, or no arguments)
 - **Reference CLI:** ends with the `Storage` service category
-- **boci:** appends a trailing `boci Extensions` section listing boci-only commands (`update`)
+- **boci:** appends a trailing `boci Extensions` section listing boci-only commands (`info`, `update`)
 - **Why:** per [ADR 0005](docs/adr/0005-boci-extension-commands.md), Extension commands must be discoverable in root `--help` without altering the Reference CLI's alphabetical `Commands:` list. Trimmed in `test/harness/masks.ts` so the Reference CLI portion of root `--help` remains verified byte-for-byte.
 - **State:** accepted
 

@@ -165,7 +165,10 @@ export function rootHelp(
     f.indent();
     f.indentation(() =>
       f.writeDl(
-        [["update", "Update boci to the latest release."]],
+        [
+          ["info", "Show boci version and environment details."],
+          ["update", "Update boci to the latest release."],
+        ],
         30,
         2,
         false,

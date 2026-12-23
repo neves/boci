@@ -25,7 +25,8 @@ test("every key in CUSTOM_HANDLERS is a real custom Leaf command in the spec", a
 });
 
 test("extension handlers register lazily outside the Leaf command map", async () => {
-  expect([...EXTENSION_HANDLERS.keys()]).toEqual(["update"]);
+  expect([...EXTENSION_HANDLERS.keys()]).toEqual(["info", "update"]);
+  expect(CUSTOM_HANDLERS.has("info")).toBe(false);
   expect(CUSTOM_HANDLERS.has("update")).toBe(false);
   let out = "";
   const handler = EXTENSION_HANDLERS.get("update")!;

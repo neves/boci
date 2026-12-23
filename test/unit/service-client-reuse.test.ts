@@ -7,8 +7,14 @@ import { runAuditEventList } from "../../src/commands/audit/event_list.ts";
 import { runComputeInstanceListVnics } from "../../src/commands/compute/list_vnics.ts";
 import { runOsObjectList } from "../../src/commands/os/object_list.ts";
 import * as operation from "../../src/core/operation.ts";
+import type { Rc } from "../../src/core/rc.ts";
 import type { CustomCommandContext } from "../../src/core/registry.ts";
-import { loadIndex, loadService, type Index, type OperationSpec } from "../../src/core/spec.ts";
+import {
+  loadIndex,
+  loadService,
+  type Index,
+  type OperationSpec,
+} from "../../src/core/spec.ts";
 import { fetchTransportFromEnv } from "../../src/core/transport.ts";
 import { waitForState } from "../../src/core/waiter.ts";
 import { listPages, sdkCommand } from "../../src/lib/custom-command.ts";
@@ -41,6 +47,16 @@ afterAll(() => {
   sleep?.mockRestore();
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
+
+const EMPTY_RC: Rc = {
+  path: "",
+  parsed: null,
+  settings: {},
+  cannedQueries: {},
+  globalCommandAliases: {},
+  commandSequenceAliases: {},
+  parameterAliases: {},
+};
 
 function makeIo() {
   let out = "";
@@ -87,10 +103,14 @@ test("listPages creates ServiceClient once across multi-page pagination", async 
       io,
       spec,
       index,
-      values: { compartment_id: "ocid1.compartment.oc1..example", all_pages: true },
+      values: {
+        compartment_id: "ocid1.compartment.oc1..example",
+        all_pages: true,
+      },
       rootValues: { endpoint: fake.url },
       settings: { configFile, profile: "DEFAULT", auth: null },
-      rc: {},
+      rc: EMPTY_RC,
+      usageText: () => "",
       usageError: (msg) => {
         throw new Error(msg);
       },
@@ -103,7 +123,12 @@ test("listPages creates ServiceClient once across multi-page pagination", async 
       responseType: "SyntheticCollection",
       queryParams: { page: { arg: "page" }, limit: { arg: "limit" } },
     });
-    const { items } = await listPages(ctx, "container image list", ctx.values, cmd);
+    const { items } = await listPages(
+      ctx,
+      "container image list",
+      ctx.values,
+      cmd,
+    );
     expect(fake.requests).toHaveLength(3);
     expect(items).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }]);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -149,7 +174,7 @@ test("waitForState creates ServiceClient once across multiple polls", async () =
         index,
       },
       initial,
-      {},
+      { rc: EMPTY_RC },
     );
     expect(fake.requests).toHaveLength(3);
     expect(JSON.parse(result.raw).lifecycleState).toBe("AVAILABLE");
@@ -207,13 +232,15 @@ test("waitForState builds a separate ServiceClient for a different workRequestCl
         serviceClient: initialClient,
       },
       initial,
-      {},
+      { rc: EMPTY_RC },
     );
     expect(fake.requests).toHaveLength(2);
     expect(JSON.parse(result.raw).status).toBe("SUCCEEDED");
     expect(spy).toHaveBeenCalledTimes(1);
     const createdOpts = spy.mock.calls[0]?.[1];
-    expect(createdOpts?.client).toBe(spec.clients["work_requests.work_request"]);
+    expect(createdOpts?.client).toBe(
+      spec.clients["work_requests.work_request"],
+    );
   } finally {
     spy.mockRestore();
   }
@@ -254,7 +281,8 @@ test("runOsObjectList creates ServiceClient once and deduplicates prefixes in or
       values: { bucket_name: "my-bucket", all_pages: true },
       rootValues: { endpoint: fake.url },
       settings: { configFile, profile: "DEFAULT", auth: null },
-      rc: {},
+      rc: EMPTY_RC,
+      usageText: () => "",
       usageError: (msg) => {
         throw new Error(msg);
       },
@@ -304,7 +332,8 @@ test("runAuditEventList streaming --all creates ServiceClient once across pages"
       },
       rootValues: { endpoint: fake.url },
       settings: { configFile, profile: "DEFAULT", auth: null },
-      rc: {},
+      rc: EMPTY_RC,
+      usageText: () => "",
       usageError: (msg) => {
         throw new Error(msg);
       },
@@ -343,7 +372,8 @@ test("runComputeInstanceListVnics creates one network ServiceClient across multi
       values: { compartment_id: "ocid1.compartment.oc1..example" },
       rootValues: { endpoint: fake.url },
       settings: { configFile, profile: "DEFAULT", auth: null },
-      rc: {},
+      rc: EMPTY_RC,
+      usageText: () => "",
       usageError: (msg) => {
         throw new Error(msg);
       },
@@ -415,11 +445,36 @@ test("CLI waitUntil (waitUntilResponse) creates ServiceClient once across multip
       ],
       {
         replies: [
-          { body: { id: "ocid1.volumebackup.oc1..copy", lifecycleState: "CREATING" } },
-          { body: { id: "ocid1.volumebackup.oc1..copy", lifecycleState: "CREATING" } },
-          { body: { id: "ocid1.volumebackup.oc1..copy", lifecycleState: "CREATING" } },
-          { body: { id: "ocid1.volumebackup.oc1..copy", lifecycleState: "CREATING" } },
-          { body: { id: "ocid1.volumebackup.oc1..copy", lifecycleState: "AVAILABLE" } },
+          {
+            body: {
+              id: "ocid1.volumebackup.oc1..copy",
+              lifecycleState: "CREATING",
+            },
+          },
+          {
+            body: {
+              id: "ocid1.volumebackup.oc1..copy",
+              lifecycleState: "CREATING",
+            },
+          },
+          {
+            body: {
+              id: "ocid1.volumebackup.oc1..copy",
+              lifecycleState: "CREATING",
+            },
+          },
+          {
+            body: {
+              id: "ocid1.volumebackup.oc1..copy",
+              lifecycleState: "CREATING",
+            },
+          },
+          {
+            body: {
+              id: "ocid1.volumebackup.oc1..copy",
+              lifecycleState: "AVAILABLE",
+            },
+          },
         ],
       },
     );
@@ -494,7 +549,8 @@ test("callSdkOperation, callBaseClientApi, and callRawSessionRequest reuse provi
 
 test("fetchTransportFromEnv reads REQUESTS_CA_BUNDLE once when unchanged and reloads when changed", () => {
   const caFile = join(dir, "test-ca-bundle.pem");
-  const pem1 = "-----BEGIN CERTIFICATE-----\nCERT1\n-----END CERTIFICATE-----\n";
+  const pem1 =
+    "-----BEGIN CERTIFICATE-----\nCERT1\n-----END CERTIFICATE-----\n";
   const pem2 =
     "-----BEGIN CERTIFICATE-----\nCERT2-UPDATED\n-----END CERTIFICATE-----\n";
   writeFileSync(caFile, pem1);

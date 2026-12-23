@@ -22,11 +22,7 @@ function readCachedCaBundle(resolvedCa: string): string | undefined {
     return undefined;
   }
   const cached = caBundleCache.get(resolvedCa);
-  if (
-    cached &&
-    cached.mtimeMs === stat.mtimeMs &&
-    cached.size === stat.size
-  ) {
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     return cached.pem;
   }
   const pem = readFileSync(resolvedCa, "utf8");

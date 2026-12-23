@@ -81,21 +81,42 @@ describe.skipIf(process.platform === "win32")(
       return dir;
     }
 
-    async function runInstallSh(installDir: string, baseUrl: string) {
+    async function runInstallSh(
+      installDir: string,
+      baseUrl: string,
+      envOverrides: Record<string, string | undefined> = {},
+    ) {
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries({
+        ...process.env,
+        BOCI_INSTALL_DIR: installDir,
+        BOCI_RELEASE_BASE_URL: baseUrl,
+        ...envOverrides,
+      })) {
+        if (value !== undefined) env[key] = value;
+      }
       const proc = Bun.spawn(["sh", join(ROOT, "site/install.sh")], {
-        env: {
-          ...process.env,
-          BOCI_INSTALL_DIR: installDir,
-          BOCI_RELEASE_BASE_URL: baseUrl,
-        },
+        env,
         stdout: "pipe",
         stderr: "pipe",
       });
-      const [exitCode, stderr] = await Promise.all([
+      const [exitCode, stdout, stderr] = await Promise.all([
         proc.exited,
+        new Response(proc.stdout).text(),
         new Response(proc.stderr).text(),
       ]);
-      return { exitCode, stderr };
+      return { exitCode, stdout, stderr };
+    }
+
+    function startValidReleaseServer() {
+      const asset = currentLinuxOrDarwinAsset();
+      const payload = "#!/usr/bin/env sh\necho boci-test\n";
+      const digest = createHash("sha256").update(payload).digest("hex");
+      const sums = `${digest}  ${asset}\n${"0".repeat(64)}  other-binary\n`;
+      return startMockReleaseServer({
+        [`/${asset}`]: { body: payload },
+        "/SHA256SUMS": { body: sums },
+      });
     }
 
     test("installs binary when SHA256SUMS matches", async () => {
@@ -169,6 +190,86 @@ describe.skipIf(process.platform === "win32")(
       expect(proc.exitCode).not.toBe(0);
       expect(existsSync(join(installDir, "boci"))).toBe(false);
     });
+
+    test("prints zsh PATH hint and next steps when INSTALL_DIR is not in PATH", async () => {
+      const baseUrl = startValidReleaseServer();
+      const installDir = makeTempDir();
+
+      const proc = await runInstallSh(installDir, baseUrl, {
+        SHELL: "/bin/zsh",
+      });
+
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stdout).toContain("is not in your PATH");
+      expect(proc.stdout).toContain("~/.zshrc");
+      expect(proc.stdout).toContain(`export PATH="${installDir}:$PATH"`);
+      expect(proc.stdout).toContain("boci --version");
+      expect(proc.stdout).toContain("boci setup config");
+    });
+
+    test("prints bash PATH hint and next steps when INSTALL_DIR is not in PATH", async () => {
+      const baseUrl = startValidReleaseServer();
+      const installDir = makeTempDir();
+
+      const proc = await runInstallSh(installDir, baseUrl, {
+        SHELL: "/bin/bash",
+      });
+
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stdout).toContain("is not in your PATH");
+      expect(proc.stdout).toContain("~/.bashrc");
+      expect(proc.stdout).toContain(`export PATH="${installDir}:$PATH"`);
+      expect(proc.stdout).toContain("boci --version");
+      expect(proc.stdout).toContain("boci setup config");
+    });
+
+    test("prints fish PATH hint and next steps when INSTALL_DIR is not in PATH", async () => {
+      const baseUrl = startValidReleaseServer();
+      const installDir = makeTempDir();
+
+      const proc = await runInstallSh(installDir, baseUrl, {
+        SHELL: "/usr/bin/fish",
+      });
+
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stdout).toContain("is not in your PATH");
+      expect(proc.stdout).toContain("~/.config/fish/config.fish");
+      expect(proc.stdout).toContain(`set -gx PATH "${installDir}" $PATH`);
+      expect(proc.stdout).toContain("boci --version");
+      expect(proc.stdout).toContain("boci setup config");
+    });
+
+    test("handles unset SHELL with POSIX profile hint under set -eu", async () => {
+      const baseUrl = startValidReleaseServer();
+      const installDir = makeTempDir();
+
+      const proc = await runInstallSh(installDir, baseUrl, {
+        SHELL: undefined,
+      });
+
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stdout).toContain("is not in your PATH");
+      expect(proc.stdout).toContain("~/.profile");
+      expect(proc.stdout).toContain(`export PATH="${installDir}:$PATH"`);
+      expect(proc.stdout).toContain("boci --version");
+      expect(proc.stdout).toContain("boci setup config");
+    });
+
+    test("omits PATH warning when INSTALL_DIR is already on PATH (including trailing slash)", async () => {
+      const baseUrl = startValidReleaseServer();
+      const installDir = makeTempDir();
+
+      const proc = await runInstallSh(`${installDir}/`, baseUrl, {
+        PATH: `${installDir}:${process.env.PATH ?? ""}`,
+        SHELL: "/bin/zsh",
+      });
+
+      expect(proc.exitCode).toBe(0);
+      expect(proc.stdout).not.toContain("is not in your PATH");
+      expect(proc.stdout).not.toContain("~/.zshrc");
+      expect(proc.stdout).toContain("boci --version");
+      expect(proc.stdout).toContain("boci setup config");
+    });
   },
 );
 
@@ -184,5 +285,22 @@ describe("site/install.ps1 checksum verification", () => {
     const moveIdx = ps1.indexOf("Move-Item");
     expect(verifyIdx).toBeGreaterThan(-1);
     expect(moveIdx).toBeGreaterThan(verifyIdx);
+  });
+
+  test("checks User PATH case-insensitively, supports BOCI_NO_MODIFY_PATH, updates PATH, and prints next steps", () => {
+    const ps1 = readFileSync(join(ROOT, "site/install.ps1"), "utf8");
+    expect(ps1).toContain(
+      '[Environment]::GetEnvironmentVariable("Path", "User")',
+    );
+    expect(ps1).toContain("OrdinalIgnoreCase");
+    expect(ps1).toContain("BOCI_NO_MODIFY_PATH");
+    expect(ps1).toContain(
+      '[Environment]::SetEnvironmentVariable("Path", $NewUserPath, "User")',
+    );
+    expect(ps1).toContain("$env:Path");
+    expect(ps1).toContain("IsNullOrWhiteSpace($UserPath)");
+    expect(ps1).toContain("catch");
+    expect(ps1).toContain("boci --version");
+    expect(ps1).toContain("boci setup config");
   });
 });

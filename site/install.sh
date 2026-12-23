@@ -58,3 +58,42 @@ mv "${TMP_DIR}/${ASSET}" "${INSTALL_DIR}/boci"
 chmod +x "${INSTALL_DIR}/boci"
 
 echo "Installed boci to ${INSTALL_DIR}/boci"
+
+CLEAN_INSTALL_DIR="$INSTALL_DIR"
+while [ "$CLEAN_INSTALL_DIR" != "/" ] && [ "${CLEAN_INSTALL_DIR%/}" != "$CLEAN_INSTALL_DIR" ]; do
+  CLEAN_INSTALL_DIR="${CLEAN_INSTALL_DIR%/}"
+done
+
+case ":${PATH:-}:" in
+  *:"${CLEAN_INSTALL_DIR}":*|*:"${CLEAN_INSTALL_DIR}/":*)
+    ;;
+  *)
+    SHELL_NAME="${SHELL:-}"
+    SHELL_NAME="${SHELL_NAME##*/}"
+    echo ""
+    echo "Note: ${CLEAN_INSTALL_DIR} is not in your PATH."
+    case "$SHELL_NAME" in
+      zsh)
+        echo "Add it to ~/.zshrc:"
+        echo "  export PATH=\"${CLEAN_INSTALL_DIR}:\$PATH\""
+        ;;
+      bash)
+        echo "Add it to ~/.bashrc:"
+        echo "  export PATH=\"${CLEAN_INSTALL_DIR}:\$PATH\""
+        ;;
+      fish)
+        echo "Add it to ~/.config/fish/config.fish:"
+        echo "  set -gx PATH \"${CLEAN_INSTALL_DIR}\" \$PATH"
+        ;;
+      *)
+        echo "Add it to ~/.profile:"
+        echo "  export PATH=\"${CLEAN_INSTALL_DIR}:\$PATH\""
+        ;;
+    esac
+    ;;
+esac
+
+echo ""
+echo "Next steps:"
+echo "  boci --version"
+echo "  boci setup config"

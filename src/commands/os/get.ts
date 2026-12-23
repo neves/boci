@@ -8,6 +8,7 @@ import {
   sendServiceRequest,
 } from "../../core/operation.ts";
 import { formatServiceError } from "../../core/output.ts";
+import { createTransferProgressTracker } from "../../core/progress.ts";
 
 import {
   DEFAULT_MULTIPART_DOWNLOAD_THRESHOLD_MIB,
@@ -15,10 +16,10 @@ import {
   DEFAULT_PART_SIZE_BYTES,
   MEBIBYTE,
   OBJECT_STORAGE_CLIENT,
+  PROGRESS_BAR_GRANULARITY,
   type OsObjectGetOptions,
   buildMultipartGetRanges,
   createChunkWriter,
-  createNonTtyProgressTracker,
   readEncryptionKeyHeaders,
   readResponseBytes,
   resolveOsNamespace,
@@ -113,12 +114,14 @@ export async function runOsObjectGet(
       objectSizeBytes <= multipartDownloadThreshold;
 
     const writeChunk = createChunkWriter(io, outputFile);
-    const progress = createNonTtyProgressTracker(
+    const progress = createTransferProgressTracker({
       io,
-      objectSizeBytes,
-      "Downloading object",
-      !outputFile.isStdout,
-    );
+      label: "Downloading object",
+      totalBytes: objectSizeBytes > 0 ? objectSizeBytes : undefined,
+      enabled: !outputFile.isStdout,
+      noProgressBar: rootValues.no_progress_bar === true,
+      nonTtyLabelThreshold: PROGRESS_BAR_GRANULARITY,
+    });
 
     if (useSinglePart) {
       // 2a. Single-part GET object.
@@ -171,28 +174,32 @@ export async function runOsObjectGet(
         throw new Exit(1);
       }
 
-      if (get.response.body) {
-        const reader = get.response.body.getReader();
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.length > 0) {
-              progress.update(value.length);
-              writeChunk.write(value);
+      try {
+        if (get.response.body) {
+          const reader = get.response.body.getReader();
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value && value.length > 0) {
+                progress.update(value.length);
+                writeChunk.write(value);
+              }
             }
+          } finally {
+            reader.releaseLock();
           }
-        } finally {
-          reader.releaseLock();
+        } else {
+          const bytes = new Uint8Array(await get.response.arrayBuffer());
+          if (bytes.length > 0) {
+            progress.update(bytes.length);
+            writeChunk.write(bytes);
+          }
         }
-      } else {
-        const bytes = new Uint8Array(await get.response.arrayBuffer());
-        if (bytes.length > 0) {
-          progress.update(bytes.length);
-          writeChunk.write(bytes);
-        }
+        writeChunk.finish();
+      } finally {
+        progress.finish();
       }
-      writeChunk.finish();
       return;
     }
 
@@ -213,7 +220,7 @@ export async function runOsObjectGet(
       baseHeaders["if-none-match"] = values.if_none_match;
 
     const reportProgress = !outputFile.isStdout && rootValues.debug !== true;
-    if (reportProgress) progress.update(1);
+    if (reportProgress && !progress.isLive) progress.update(1);
 
     const pendingWrites = new Map<number, Uint8Array>();
     let nextWritePos = 0;
@@ -281,7 +288,11 @@ export async function runOsObjectGet(
       }
     });
 
-    await Promise.all(workers);
+    try {
+      await Promise.all(workers);
+    } finally {
+      progress.finish();
+    }
     if (errors.length > 0) {
       io.err(`RuntimeError: Error downloading parts: ${errors.join("\n")}\n`);
       throw new Exit(1);

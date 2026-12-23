@@ -44,6 +44,7 @@ import { HelpFormatter, helpWidth } from "./help/formatter.ts";
 import {
   BadParameter,
   TimestampRangeError,
+  type TypedParam,
   pyRepr,
   convert,
   errorHint,
@@ -235,18 +236,33 @@ export async function run(io: Invocation): Promise<number> {
   }
 }
 
+const NO_PROGRESS_BAR_PARAM: TypedParam = {
+  kind: "option",
+  name: "no_progress_bar",
+  opts: ["--no-progress-bar"],
+  secondaryOpts: [],
+  type: "boolean",
+  typeClass: "click.types.BoolParamType",
+  required: false,
+  multiple: false,
+  nargs: 1,
+  isFlag: true,
+  count: false,
+  isBoolFlag: true,
+  default: false,
+};
+
 async function main(io: Invocation): Promise<void> {
   const argv = io.argv;
   const index = await loadIndex();
+  const rootParams = [...index.globalParams, NO_PROGRESS_BAR_PARAM];
   const rootUsage = () => usage(io, PROG, index.rootHelpDoc);
 
   // 1. Root context: interspersed, unknown options ignored, so root options are taken
   //    from anywhere on the command line (that's why `oci os ns get --help` works).
   let root: ReturnType<OptionParser["parse"]>;
   try {
-    root = new OptionParser(index.globalParams, index.rootHelpDoc.parse).parse(
-      argv,
-    );
+    root = new OptionParser(rootParams, index.rootHelpDoc.parse).parse(argv);
   } catch (e) {
     if (e instanceof UsageError)
       showStock(io, usageFor(e, rootUsage), e.message);
@@ -256,7 +272,7 @@ async function main(io: Invocation): Promise<void> {
   // conversion. Errors still use the stock display: the root callback hasn't run yet.
   // TODO(rung 0): --release-info, --latest-version, --cli-rc-file, --generate-*-json-input.
   const rootValues: Record<string, unknown> = {};
-  for (const p of processingOrder(root.order, index.globalParams)) {
+  for (const p of processingOrder(root.order, rootParams)) {
     if (p.name === "version" && root.opts.version !== undefined) {
       io.out(`${REFERENCE_VERSION}\n`);
       throw new Exit(0);
@@ -369,9 +385,7 @@ async function main(io: Invocation): Promise<void> {
     if (splitOpt(typedName)[0]) {
       // resolve_command re-parses when the token looks like an option.
       try {
-        new OptionParser(index.globalParams, index.rootHelpDoc.parse).parse(
-          rest,
-        );
+        new OptionParser(rootParams, index.rootHelpDoc.parse).parse(rest);
       } catch (e) {
         if (e instanceof UsageError)
           showStock(io, usageFor(e, rootUsage), e.message);
@@ -1746,7 +1760,11 @@ async function main(io: Invocation): Promise<void> {
           io,
           result.response,
           file instanceof ProgramFile ? (file.name ?? "") : String(file),
-          { createEmpty: downloadTo.direct, showProgress: !downloadTo.direct },
+          {
+            createEmpty: downloadTo.direct,
+            showProgress: !downloadTo.direct,
+            noProgressBar: rootValues.no_progress_bar === true,
+          },
         );
         return;
       }

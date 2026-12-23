@@ -8,6 +8,7 @@ import {
   sendServiceRequest,
 } from "../../core/operation.ts";
 import { formatServiceError } from "../../core/output.ts";
+import { createTransferProgressTracker } from "../../core/progress.ts";
 
 import {
   DEFAULT_PARALLEL_UPLOAD_COUNT,
@@ -87,7 +88,17 @@ export async function runOsObjectResumePut(
   const { partSizeBytes } = resolveMultipartPartSize(totalSize, partSizeMib);
   const parts = buildMultipartPutParts(totalSize, partSizeBytes);
 
-  io.err("Uploading object\n");
+  const progress = createTransferProgressTracker({
+    io,
+    label: "Uploading object",
+    totalBytes: totalSize,
+    enabled: true,
+    noProgressBar: rootValues.no_progress_bar === true,
+    nonTtyStream: "none",
+  });
+  if (!progress.isLive) {
+    io.err("Uploading object\n");
+  }
 
   type UploadedPartSummary = {
     partNumber?: number;
@@ -136,6 +147,7 @@ export async function runOsObjectResumePut(
     throw new Exit(1);
   }
 
+  let alreadyUploadedBytes = 0;
   const partResults: ({ partNum: number; etag: string } | undefined)[] =
     new Array(parts.length);
   for (const up of uploadedParts) {
@@ -158,6 +170,12 @@ export async function runOsObjectResumePut(
       partNum,
       etag: typeof up.etag === "string" ? up.etag : "",
     };
+    if (expected) {
+      alreadyUploadedBytes += expected.size;
+    }
+  }
+  if (alreadyUploadedBytes > 0) {
+    progress.seed(alreadyUploadedBytes);
   }
 
   const pendingIndices: number[] = [];
@@ -219,12 +237,16 @@ export async function runOsObjectResumePut(
             partNum: part.partNum,
             etag: partRes.response.headers.get("etag") ?? "",
           };
+          progress.update(part.size);
         }
       });
       await Promise.all(workers);
     } finally {
+      progress.finish();
       closeSync(fd);
     }
+  } else {
+    progress.finish();
   }
 
   if (firstError !== undefined) {

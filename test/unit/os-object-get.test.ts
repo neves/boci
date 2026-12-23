@@ -326,4 +326,154 @@ describe("os object get multipart parallel download", () => {
     expect(written[0]).toBe(0x41);
     expect(written[20_000]).toBe(0x42);
   });
+
+  test("renders live TTY progress bar and respects --no-progress-bar", async () => {
+    const payload = new Uint8Array(4096).fill(0x55);
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        if (req.method === "HEAD") {
+          return new Response(null, {
+            status: 200,
+            headers: { "content-length": String(payload.length) },
+          });
+        }
+        return new Response(payload, {
+          status: 200,
+          headers: { "content-type": "application/octet-stream" },
+        });
+      },
+    });
+    const endpoint = `http://127.0.0.1:${server.port}`;
+    await using sb = await createSandbox();
+
+    const ttyPath = join(sb.home, "tty.bin");
+    let ttyStderr = "";
+    const ttyCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "get",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--name",
+        "tty.bin",
+        "--file",
+        ttyPath,
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        ttyStderr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(ttyCode).toBe(0);
+    expect(ttyStderr).toContain("\rDownloading object [");
+    expect(ttyStderr).toContain("100%");
+    expect(ttyStderr).toContain("4.0 KiB/4.0 KiB");
+    expect(ttyStderr.endsWith("\n")).toBe(true);
+
+    const noBarPath = join(sb.home, "nobar.bin");
+    let noBarStderr = "";
+    const noBarCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "--no-progress-bar",
+        "os",
+        "object",
+        "get",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--name",
+        "nobar.bin",
+        "--file",
+        noBarPath,
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        noBarStderr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(noBarCode).toBe(0);
+    expect(noBarStderr).toBe("Downloading object\n");
+  });
+
+  test("terminates TTY progress line with newline before multipart error output", async () => {
+    const partSize = 128 * 1024 * 1024;
+    const totalSize = partSize * 2;
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        if (req.method === "HEAD") {
+          return new Response(null, {
+            status: 200,
+            headers: { "content-length": String(totalSize) },
+          });
+        }
+        const range = req.headers.get("range");
+        if (range === `bytes=0-${partSize - 1}`) {
+          return new Response(new Uint8Array(1024).fill(0x41), { status: 206 });
+        }
+        return Response.json(
+          { code: "InternalError", message: "part failed" },
+          { status: 500 },
+        );
+      },
+    });
+    const endpoint = `http://127.0.0.1:${server.port}`;
+    await using sb = await createSandbox();
+    const outPath = join(sb.home, "fail.bin");
+    let stderr = "";
+
+    const code = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "get",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--name",
+        "fail.bin",
+        "--file",
+        outPath,
+        "--parallel-download-count",
+        "1",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        stderr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+
+    expect(code).toBe(1);
+    expect(stderr).toContain("\rDownloading object");
+    expect(stderr).toContain("\nRuntimeError: Error downloading parts:");
+  });
 });

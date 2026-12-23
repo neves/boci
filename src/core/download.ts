@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import type { Invocation } from "../lib/io.ts";
 import { Exit } from "../lib/io.ts";
 import { writeAllBytes } from "../utils/byte-writer.ts";
+import { createTransferProgressTracker } from "./progress.ts";
 
 function openOutput(io: Invocation, path: string): number {
   try {
@@ -21,18 +22,35 @@ function openOutput(io: Invocation, path: string): number {
 /**
  * Write a successful response's body to `path` (`-` is stdout). Like the generated code,
  * print click's hidden progress bar label when the file isn't stdout and the response
- * has a non-zero Content-Length; the lazy file is created only by the first chunk, so an
- * empty body leaves no file unless the caller requests one.
+ * has a non-zero Content-Length; on a TTY stderr (unless `--no-progress-bar` is active),
+ * render a throttled live progress bar on stderr. The lazy file is created only by the
+ * first chunk, so an empty body leaves no file unless the caller requests one.
  */
 export async function writeDownload(
   io: Invocation,
   response: Response,
   path: string,
-  { createEmpty = false, showProgress = true } = {},
+  { createEmpty = false, showProgress = true, noProgressBar = false } = {},
 ): Promise<void> {
   const toStdout = path === "-";
   const length = response.headers.get("content-length");
-  if (showProgress && !toStdout && length !== null && Number(length) > 0)
+  const parsedLength = length !== null ? Number(length) : Number.NaN;
+  const totalBytes =
+    Number.isFinite(parsedLength) && parsedLength > 0
+      ? parsedLength
+      : undefined;
+  const progress =
+    showProgress && !toStdout
+      ? createTransferProgressTracker({
+          io,
+          label: "Downloading file",
+          totalBytes,
+          enabled: true,
+          noProgressBar,
+          nonTtyStream: "none",
+        })
+      : undefined;
+  if (showProgress && !toStdout && !progress?.isLive && totalBytes !== undefined)
     io.out("Downloading file\n");
   const decoder = new TextDecoder();
   let fd: number | undefined;
@@ -46,6 +64,7 @@ export async function writeDownload(
       }
       fd ??= openOutput(io, path);
       writeAllBytes(fd, chunk);
+      progress?.update(chunk.length);
     }
     if (!toStdout && createEmpty) fd ??= openOutput(io, path);
     if (toStdout && !io.outBytes) {
@@ -53,6 +72,7 @@ export async function writeDownload(
       if (tail) io.out(tail);
     }
   } finally {
+    progress?.finish();
     if (fd !== undefined) closeSync(fd);
   }
 }

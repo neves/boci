@@ -9,6 +9,7 @@ import {
   sendServiceRequest,
 } from "../../core/operation.ts";
 import { formatServiceError } from "../../core/output.ts";
+import { createTransferProgressTracker } from "../../core/progress.ts";
 
 import {
   DEFAULT_PARALLEL_UPLOAD_COUNT,
@@ -319,53 +320,65 @@ export async function runOsObjectPut(
     let failed = false;
     const inFlight = new Set<Promise<void>>();
     let nextPartNum = 1;
+    const stdinProgress = createTransferProgressTracker({
+      io,
+      label: "Uploading object part",
+      enabled: true,
+      noProgressBar: rootValues.no_progress_bar === true,
+      nonTtyStream: "none",
+    });
 
-    for await (const partBytes of readStdinParts(io, streamPartSizeBytes)) {
-      if (failed) break;
-      const partNum = nextPartNum++;
-      const task = (async () => {
-        try {
-          const partMd5 = new Bun.CryptoHasher("md5")
-            .update(partBytes)
-            .digest("base64");
-          const partRes = await sendServiceRequest(io, sc, {
-            method: "PUT",
-            pathTemplate: "/n/{namespaceName}/b/{bucketName}/u/{objectName}",
-            pathParams,
-            queryParams: [
-              ["uploadId", uploadId],
-              ["uploadPartNum", String(partNum)],
-            ],
-            headers: {
-              accept: "application/json",
-              "content-md5": partMd5,
-              "content-type": "application/octet-stream",
-              expect: "100-continue",
-            },
-            body: partBytes,
-            enforceContentHeaders: false,
-            noRetry: true,
-          });
-          if (!partRes.response.ok) {
+    try {
+      for await (const partBytes of readStdinParts(io, streamPartSizeBytes)) {
+        if (failed) break;
+        const partNum = nextPartNum++;
+        const task = (async () => {
+          try {
+            const partMd5 = new Bun.CryptoHasher("md5")
+              .update(partBytes)
+              .digest("base64");
+            const partRes = await sendServiceRequest(io, sc, {
+              method: "PUT",
+              pathTemplate: "/n/{namespaceName}/b/{bucketName}/u/{objectName}",
+              pathParams,
+              queryParams: [
+                ["uploadId", uploadId],
+                ["uploadPartNum", String(partNum)],
+              ],
+              headers: {
+                accept: "application/json",
+                "content-md5": partMd5,
+                "content-type": "application/octet-stream",
+                expect: "100-continue",
+              },
+              body: partBytes,
+              enforceContentHeaders: false,
+              noRetry: true,
+            });
+            if (!partRes.response.ok) {
+              failed = true;
+              return;
+            }
+            uploadedParts.push({
+              partNum,
+              etag: partRes.response.headers.get("etag") ?? "",
+              opcMd5: partRes.response.headers.get("opc-content-md5") ?? "",
+            });
+            stdinProgress.update(partBytes.length);
+          } catch {
             failed = true;
-            return;
           }
-          uploadedParts.push({
-            partNum,
-            etag: partRes.response.headers.get("etag") ?? "",
-            opcMd5: partRes.response.headers.get("opc-content-md5") ?? "",
-          });
-        } catch {
-          failed = true;
+        })();
+        inFlight.add(task);
+        task.finally(() => inFlight.delete(task));
+        if (inFlight.size >= workerCount) {
+          await Promise.race(inFlight);
         }
-      })();
-      inFlight.add(task);
-      task.finally(() => inFlight.delete(task));
-      if (inFlight.size >= workerCount) {
-        await Promise.race(inFlight);
       }
+      await Promise.all(inFlight);
+    } finally {
+      stdinProgress.finish();
     }
-    await Promise.all(inFlight);
 
     if (failed) {
       await sendServiceRequest(io, sc, {
@@ -416,7 +429,9 @@ export async function runOsObjectPut(
         );
         throw new Exit(1);
       }
-      io.err("Uploading object part\n");
+      if (!stdinProgress.isLive) {
+        io.err("Uploading object part\n");
+      }
       finalResponse = commitRes.response;
     } else {
       const abortRes = await sendServiceRequest(io, sc, {
@@ -511,17 +526,35 @@ export async function runOsObjectPut(
       if (computed) putHeaders[computed.header] = computed.value;
     }
 
-    const put = await sendServiceRequest(io, sc, {
-      method: "PUT",
-      pathTemplate: "/n/{namespaceName}/b/{bucketName}/o/{objectName}",
-      pathParams,
-      headers: putHeaders,
-      body: fileBytes,
-      enforceContentHeaders: false,
+    const singleProgress = createTransferProgressTracker({
+      io,
+      label: "Uploading object",
+      totalBytes: totalSize,
+      enabled: totalSize > 0,
+      noProgressBar: rootValues.no_progress_bar === true,
+      nonTtyStream: "none",
     });
 
-    if (totalSize > 0) {
-      io.err("Uploading object\n");
+    let put: Awaited<ReturnType<typeof sendServiceRequest>>;
+    try {
+      put = await sendServiceRequest(io, sc, {
+        method: "PUT",
+        pathTemplate: "/n/{namespaceName}/b/{bucketName}/o/{objectName}",
+        pathParams,
+        headers: putHeaders,
+        body: fileBytes,
+        enforceContentHeaders: false,
+      });
+
+      if (totalSize > 0) {
+        if (singleProgress.isLive) {
+          singleProgress.update(totalSize);
+        } else {
+          io.err("Uploading object\n");
+        }
+      }
+    } finally {
+      singleProgress.finish();
     }
 
     if (!put.response.ok) {
@@ -610,6 +643,15 @@ export async function runOsObjectPut(
   let firstError: string | undefined;
   let nextIdx = 0;
 
+  const multipartProgress = createTransferProgressTracker({
+    io,
+    label: "Uploading object",
+    totalBytes: totalSize,
+    enabled: totalSize > 0,
+    noProgressBar: rootValues.no_progress_bar === true,
+    nonTtyStream: "none",
+  });
+
   const fd = openSync(resolvedFilePath, "r");
   try {
     const workerCount = disableParallelUploads
@@ -669,14 +711,18 @@ export async function runOsObjectPut(
           etag: partRes.response.headers.get("etag") ?? "",
           opcMd5: partRes.response.headers.get("opc-content-md5") ?? "",
         };
+        multipartProgress.update(part.size);
       }
     });
     await Promise.all(workers);
   } finally {
+    multipartProgress.finish();
     closeSync(fd);
   }
 
-  io.err("Uploading object\n");
+  if (!multipartProgress.isLive) {
+    io.err("Uploading object\n");
+  }
   if (firstError !== undefined) {
     io.err(firstError);
     throw new Exit(1);

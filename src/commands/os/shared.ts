@@ -226,27 +226,6 @@ export function createChunkWriter(
   };
 }
 
-export function createNonTtyProgressTracker(
-  io: Invocation,
-  totalBytes: number,
-  label: string,
-  enabled: boolean,
-) {
-  const denom = totalBytes === 0 ? 1 : totalBytes;
-  let progressBytes = 0;
-  let printed = false;
-  return {
-    update(bytes: number) {
-      if (!enabled || bytes <= 0) return;
-      progressBytes += bytes;
-      if (!printed && PROGRESS_BAR_GRANULARITY * (progressBytes / denom) >= 1) {
-        io.err(`${label}\n`);
-        printed = true;
-      }
-    },
-  };
-}
-
 /** Matches `GetObjectMultipartTask` byte-range partitioning in object_storage_transfer_manager. */
 export function buildMultipartGetRanges(
   contentLength: number,

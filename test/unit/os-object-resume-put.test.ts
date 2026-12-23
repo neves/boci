@@ -224,4 +224,120 @@ describe("os object resume-put", () => {
       "Uploading object\nValueError: Cannot resume upload with different part size. Parts were uploaded with a part size of 2.0 MiB\n",
     );
   });
+
+  test("seeds TTY progress from already-uploaded parts and respects --no-progress-bar", async () => {
+    const mib = 1024 * 1024;
+    const totalSize = 2 * mib;
+    const payload = new Uint8Array(totalSize).fill(0x33);
+
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(req) {
+        const url = new URL(req.url);
+        if (req.method === "GET" && url.pathname.includes("/u/")) {
+          return Response.json([
+            {
+              partNumber: 1,
+              etag: "existing-etag-1",
+              size: mib,
+              md5: "md5-1",
+            },
+          ]);
+        }
+        if (req.method === "PUT" && url.pathname.includes("/u/")) {
+          await req.arrayBuffer();
+          return new Response(null, {
+            status: 200,
+            headers: { etag: "new-etag-2", "opc-content-md5": "md5-2" },
+          });
+        }
+        if (req.method === "POST" && url.pathname.includes("/u/")) {
+          return new Response(null, {
+            status: 200,
+            headers: { etag: "resumed-etag" },
+          });
+        }
+        return new Response("unexpected", { status: 500 });
+      },
+    });
+
+    const endpoint = `http://127.0.0.1:${server.port}`;
+    await using sb = await createSandbox();
+    const filePath = join(sb.home, "resume-tty.bin");
+    writeFileSync(filePath, payload);
+
+    let ttyOut = "";
+    let ttyErr = "";
+    const ttyCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "resume-put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--file",
+        filePath,
+        "--upload-id",
+        "upload-tty-resume",
+        "--part-size",
+        "1",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (t) => {
+        ttyOut += t;
+      },
+      err: (t) => {
+        ttyErr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(ttyCode).toBe(0);
+    expect(JSON.parse(ttyOut)).toEqual({ etag: "resumed-etag" });
+    expect(ttyErr).toContain("50%");
+    expect(ttyErr).toContain("1.0 MiB/2.0 MiB");
+    expect(ttyErr).toContain("100%");
+    expect(ttyErr).toContain("2.0 MiB/2.0 MiB");
+    expect(ttyErr.endsWith("\n")).toBe(true);
+
+    let noBarErr = "";
+    const noBarCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "--no-progress-bar",
+        "os",
+        "object",
+        "resume-put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--file",
+        filePath,
+        "--upload-id",
+        "upload-tty-resume",
+        "--part-size",
+        "1",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        noBarErr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(noBarCode).toBe(0);
+    expect(noBarErr).toBe("Uploading object\n");
+  });
 });

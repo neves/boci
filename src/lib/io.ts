@@ -17,6 +17,8 @@ export type Invocation = {
   /** Write raw bytes to stdout without UTF-8 decoding (falls back to `out` if omitted). */
   outBytes?(bytes: Uint8Array): void | Promise<void>;
   err(text: string): void;
+  /** Flush buffered stderr writes immediately (used for live TTY progress updates). */
+  flushErr?(): void | Promise<void>;
   /** Only decides colouring and help width, never behaviour. */
   isTTY(fd: 0 | 1 | 2): boolean;
   /** The terminal's width, asked only when stdout is a terminal. */
@@ -43,22 +45,34 @@ export type Invocation = {
 export function processStdio() {
   type Chunk = { fd: 1 | 2; data: string | Uint8Array };
   const queue: Chunk[] = [];
+  let flushing: Promise<void> | undefined;
   const flush = async (): Promise<void> => {
-    while (queue.length) {
-      const first = queue.shift() as Chunk;
-      const target = first.fd === 1 ? Bun.stdout : Bun.stderr;
-      if (typeof first.data !== "string") {
-        await Bun.write(target, first.data);
+    while (queue.length > 0 || flushing !== undefined) {
+      if (flushing !== undefined) {
+        await flushing;
         continue;
       }
-      let text = first.data;
-      while (
-        queue.length &&
-        (queue[0] as Chunk).fd === first.fd &&
-        typeof (queue[0] as Chunk).data === "string"
-      )
-        text += (queue.shift() as Chunk).data as string;
-      await Bun.write(target, text);
+      flushing = (async () => {
+        while (queue.length > 0) {
+          const first = queue.shift() as Chunk;
+          const target = first.fd === 1 ? Bun.stdout : Bun.stderr;
+          if (typeof first.data !== "string") {
+            await Bun.write(target, first.data);
+            continue;
+          }
+          let text = first.data;
+          while (
+            queue.length > 0 &&
+            (queue[0] as Chunk).fd === first.fd &&
+            typeof (queue[0] as Chunk).data === "string"
+          )
+            text += (queue.shift() as Chunk).data as string;
+          await Bun.write(target, text);
+        }
+      })().finally(() => {
+        flushing = undefined;
+      });
+      await flushing;
     }
   };
   return {
@@ -71,6 +85,7 @@ export function processStdio() {
     err: (text: string) => {
       queue.push({ fd: 2, data: text });
     },
+    flushErr: flush,
     /** Write everything queued so far, in order (consecutive chunks per stream are merged). */
     flush,
     isTTY,

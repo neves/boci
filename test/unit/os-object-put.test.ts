@@ -476,4 +476,191 @@ describe("os object put multipart & stdin", () => {
     expect(JSON.parse(stdout)).toEqual({ etag: "spawn-commit-etag" });
     expect(stderr).toBe("Uploading object part\n");
   });
+
+  test("renders live TTY progress for single-part, stdin, and multipart uploads and respects --no-progress-bar", async () => {
+    const payload = new Uint8Array(2048).fill(0x7a);
+    let failPart2 = false;
+    using server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(req) {
+        const url = new URL(req.url);
+        if (req.method === "POST" && url.pathname.endsWith("/u")) {
+          return Response.json({ uploadId: "tty-upload-id" });
+        }
+        if (req.method === "PUT" && url.pathname.includes("/u/")) {
+          const partNum = url.searchParams.get("uploadPartNum");
+          await req.arrayBuffer();
+          if (failPart2 && partNum === "2") {
+            return Response.json(
+              { code: "InternalError", message: "part 2 boom" },
+              { status: 500 },
+            );
+          }
+          return new Response(null, {
+            status: 200,
+            headers: { etag: `etag-${partNum}`, "opc-content-md5": "md5" },
+          });
+        }
+        if (req.method === "POST" && url.pathname.includes("/u/")) {
+          return new Response(null, {
+            status: 200,
+            headers: { etag: "commit-etag" },
+          });
+        }
+        if (req.method === "PUT" && url.pathname.includes("/o/")) {
+          await req.arrayBuffer();
+          return new Response(null, {
+            status: 200,
+            headers: { etag: "single-etag" },
+          });
+        }
+        return new Response("unexpected", { status: 500 });
+      },
+    });
+
+    const endpoint = `http://127.0.0.1:${server.port}`;
+    await using sb = await createSandbox();
+    const filePath = join(sb.home, "single.bin");
+    writeFileSync(filePath, payload);
+
+    let singleOut = "";
+    let singleErr = "";
+    const singleCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--file",
+        filePath,
+        "--force",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: (t) => {
+        singleOut += t;
+      },
+      err: (t) => {
+        singleErr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(singleCode).toBe(0);
+    expect(JSON.parse(singleOut)).toEqual({ etag: "single-etag" });
+    expect(singleErr).toContain("\rUploading object [");
+    expect(singleErr).toContain("100%");
+    expect(singleErr.endsWith("\n")).toBe(true);
+
+    let noBarErr = "";
+    const noBarCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "--no-progress-bar",
+        "os",
+        "object",
+        "put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--file",
+        filePath,
+        "--force",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        noBarErr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(noBarCode).toBe(0);
+    expect(noBarErr).toBe("Uploading object\n");
+
+    let stdinErr = "";
+    const stdinCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--name",
+        "stdin.bin",
+        "--file",
+        "-",
+        "--force",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        stdinErr += t;
+      },
+      stdinBytes: async function* () {
+        yield payload;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(stdinCode).toBe(0);
+    expect(stdinErr).toContain("\rUploading object part 2.0 KiB");
+    expect(stdinErr).not.toContain("%");
+    expect(stdinErr).not.toContain("ETA");
+    expect(stdinErr.endsWith("\n")).toBe(true);
+
+    const mib = 1024 * 1024;
+    const multiPath = join(sb.home, "multi.bin");
+    writeFileSync(multiPath, new Uint8Array(mib + 1024));
+    failPart2 = true;
+    let multiErr = "";
+    const multiCode = await run({
+      argv: [
+        "--endpoint",
+        endpoint,
+        "--no-retry",
+        "os",
+        "object",
+        "put",
+        "-ns",
+        "myns",
+        "-bn",
+        "mybucket",
+        "--file",
+        multiPath,
+        "--part-size",
+        "1",
+        "--disable-parallel-uploads",
+        "--force",
+      ],
+      env: sb.env,
+      cwd: sb.home,
+      out: () => {},
+      err: (t) => {
+        multiErr += t;
+      },
+      isTTY: (fd) => fd === 2,
+      columns: () => 100,
+    });
+    expect(multiCode).toBe(1);
+    expect(multiErr).toContain("\rUploading object [");
+    expect(multiErr).toContain("\nTransientServiceError:\n");
+  });
 });

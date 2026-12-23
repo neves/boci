@@ -3,7 +3,12 @@
 import { expect, test } from "bun:test";
 import { Exit, type Invocation } from "../../src/lib/io.ts";
 import type { OperationResult } from "../../src/core/operation.ts";
-import { type OutputOptions, printResult } from "../../src/core/output.ts";
+import {
+  ModelDeserializationError,
+  type OutputOptions,
+  printResult,
+  renderModel,
+} from "../../src/core/output.ts";
 
 function invocation() {
   const out: string[] = [];
@@ -710,4 +715,232 @@ test("formatServiceError escapes non-ASCII characters and printResult preserves 
   expect(text).toContain(
     '"request_endpoint": "GET https://clusterPlacementGroups.us-ashburn-1.oci.oraclecloud.com/20230801/workRequests"',
   );
+});
+
+test("renderModel supports snakeCase and kebab-case modes with nested lists, dicts, and floats", () => {
+  const models = {
+    Root: {
+      attributes: [
+        ["display_name", "str", "displayName"],
+        ["nested_items", "list[Child]", "nestedItems"],
+        ["tag_map", "dict(str, dict(str, str))", "tagMap"],
+        ["float_list", "list[float]", "floatList"],
+        ["float_dict", "dict(str, float)", "floatDict"],
+      ] as [string, string, string][],
+    },
+    Child: {
+      attributes: [
+        ["child_id", "str", "childId"],
+        ["cpu_count", "float", "cpuCount"],
+      ] as [string, string, string][],
+    },
+  };
+  const payload = {
+    displayName: "root-1",
+    nestedItems: [{ childId: "c1", cpuCount: 2 }],
+    tagMap: { Oracle: { CreatedBy: "test" } },
+    floatList: [1, 2.5],
+    floatDict: { a: 0, b: 3.5 },
+  };
+
+  expect(renderModel(payload, "Root", models, false)).toEqual({
+    "display-name": "root-1",
+    "nested-items": [{ "child-id": "c1", "cpu-count": 2 }],
+    "tag-map": { Oracle: { CreatedBy: "test" } },
+    "float-list": [1, 2.5],
+    "float-dict": { a: 0, b: 3.5 },
+  });
+
+  expect(renderModel(payload, "Root", models, true)).toEqual({
+    display_name: "root-1",
+    nested_items: [{ child_id: "c1", cpu_count: 2 }],
+    tag_map: { Oracle: { CreatedBy: "test" } },
+    float_list: [1, 2.5],
+    float_dict: { a: 0, b: 3.5 },
+  });
+
+  const { io, out } = invocation();
+  printResult(
+    io,
+    result(
+      payload,
+      {},
+      {
+        operation: {
+          client: "things",
+          method: "get_root",
+          http: "GET",
+          path: "/roots/1",
+          responseType: "Root",
+          queryParams: {},
+        },
+        responseModels: models,
+      },
+    ),
+    { rc },
+  );
+  const jsonText = out.join("");
+  expect(jsonText).toContain('"cpu-count": 2.0');
+  expect(jsonText).toContain('"float-list": [\n      1.0,\n      2.5\n    ]');
+  expect(jsonText).toContain('"a": 0.0');
+  expect(jsonText).toContain('"b": 3.5');
+});
+
+test("renderModel enforces strictEnums ValueError, non-strict enums, inherited discriminator fallback, and cyclic models", () => {
+  const models = {
+    Base: {
+      attributes: [["kind", "str", "kind"]] as [string, string, string][],
+      discriminator: {
+        field: "kind",
+        values: { STRICT: "StrictSub" },
+        fallback: "Base",
+      },
+    },
+    Mid: {
+      attributes: [] as [string, string, string][],
+      discriminator: "Base",
+    },
+    StrictSub: {
+      attributes: [
+        ["kind", "str", "kind"],
+        ["mode", "str", "mode"],
+        ["modes", "list[str]", "modes"],
+        ["soft_state", "str", "softState"],
+        ["parent", "StrictSub", "parent"],
+      ] as [string, string, string][],
+      enums: { soft_state: ["OK"] },
+      strictEnums: {
+        mode: ["FAST", "SLOW"],
+        modes: ["FAST", "SLOW"],
+      },
+      discriminator: "Mid",
+    },
+  };
+
+  expect(
+    renderModel(
+      {
+        kind: "STRICT",
+        mode: "FAST",
+        modes: ["SLOW", null],
+        softState: "NEW_VAL",
+        parent: { kind: "UNKNOWN_KIND" },
+      },
+      "Mid",
+      models,
+    ),
+  ).toEqual({
+    kind: "STRICT",
+    mode: "FAST",
+    modes: ["SLOW", null],
+    "soft-state": "UNKNOWN_ENUM_VALUE",
+    parent: { kind: "UNKNOWN_KIND" },
+  });
+
+  expect(() =>
+    renderModel({ kind: "STRICT", mode: "INVALID" }, "Mid", models),
+  ).toThrow(ModelDeserializationError);
+
+  expect(() =>
+    renderModel(
+      { kind: "STRICT", mode: "FAST", modes: ["FAST", "BAD"] },
+      "Mid",
+      models,
+    ),
+  ).toThrow(
+    "Invalid value for `modes`, must be None or one of ['FAST', 'SLOW']",
+  );
+
+  expect(() => renderModel({ mode: "FAST" }, "Mid", models)).toThrow("'kind'");
+});
+
+test("renderModel caches compiled plans and does not re-walk discriminators or re-read schemas on repeated items", () => {
+  let plainAttrReads = 0;
+  let plainDiscReads = 0;
+  const plainModel: {
+    attributes: [string, string, string][];
+    discriminator?: undefined;
+  } = { attributes: [] };
+  Object.defineProperty(plainModel, "attributes", {
+    enumerable: true,
+    get() {
+      plainAttrReads++;
+      return [
+        ["display_name", "str", "displayName"],
+        ["count", "int", "count"],
+      ];
+    },
+  });
+  Object.defineProperty(plainModel, "discriminator", {
+    enumerable: true,
+    get() {
+      plainDiscReads++;
+      return undefined;
+    },
+  });
+
+  let baseDiscReads = 0;
+  const baseModel: {
+    attributes: [string, string, string][];
+    discriminator?: {
+      field: string;
+      values: Record<string, string>;
+      fallback: string;
+    };
+  } = { attributes: [["kind", "str", "kind"]] };
+  Object.defineProperty(baseModel, "discriminator", {
+    enumerable: true,
+    get() {
+      baseDiscReads++;
+      return {
+        field: "kind",
+        values: { LEAF: "Leaf" },
+        fallback: "Base",
+      };
+    },
+  });
+
+  const models = {
+    Plain: plainModel,
+    Base: baseModel,
+    Mid: {
+      attributes: [] as [string, string, string][],
+      discriminator: "Base",
+    },
+    Leaf: {
+      attributes: [
+        ["kind", "str", "kind"],
+        ["leaf_name", "str", "leafName"],
+      ] as [string, string, string][],
+      discriminator: "Mid",
+    },
+  };
+
+  const plainItems = Array.from({ length: 50 }, (_, i) => ({
+    displayName: `item-${i}`,
+    count: i,
+  }));
+  const renderedPlain = renderModel(plainItems, "list[Plain]", models);
+  expect(Array.isArray(renderedPlain)).toBe(true);
+  expect((renderedPlain as unknown[]).length).toBe(50);
+  expect(plainAttrReads).toBe(1);
+  expect(plainDiscReads).toBe(1);
+
+  renderModel({ displayName: "again", count: 99 }, "Plain", models, true);
+  expect(plainAttrReads).toBe(1);
+  expect(plainDiscReads).toBe(1);
+
+  const polyItems = Array.from({ length: 50 }, (_, i) => ({
+    kind: "LEAF",
+    leafName: `leaf-${i}`,
+  }));
+  const renderedPoly = renderModel(polyItems, "list[Mid]", models);
+  expect((renderedPoly as Array<Record<string, unknown>>)[0]).toEqual({
+    kind: "LEAF",
+    "leaf-name": "leaf-0",
+  });
+  expect(baseDiscReads).toBeLessThanOrEqual(3);
+  const readsAfterFirstBatch = baseDiscReads;
+  renderModel(polyItems, "list[Mid]", models);
+  expect(baseDiscReads).toBe(readsAfterFirstBatch);
 });

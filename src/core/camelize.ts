@@ -84,6 +84,7 @@ export function inheritedDiscriminator(
   model: Model,
 ): Exclude<Model["discriminator"], string | undefined> | undefined {
   let disc = model.discriminator;
+  if (typeof disc !== "string") return disc;
   const seen = new Set<string>();
   while (typeof disc === "string" && !seen.has(disc)) {
     seen.add(disc);

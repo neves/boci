@@ -236,6 +236,11 @@ export async function run(io: Invocation): Promise<number> {
 }
 
 async function main(io: Invocation): Promise<void> {
+  if (io.env._OCI_COMPLETE) {
+    const { handleCompletion } = await import("./completion.ts");
+    await handleCompletion(io);
+    throw new Exit(0);
+  }
   const argv = io.argv;
   const index = await loadIndex();
   const rootUsage = () => usage(io, PROG, index.rootHelpDoc);

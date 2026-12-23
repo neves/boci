@@ -165,7 +165,13 @@ export function rootHelp(
     f.indent();
     f.indentation(() =>
       f.writeDl(
-        [["update", "Update boci to the latest release."]],
+        [
+          [
+            "completion",
+            "Generate shell completion scripts for bash, zsh, fish, and PowerShell.",
+          ],
+          ["update", "Update boci to the latest release."],
+        ],
         30,
         2,
         false,

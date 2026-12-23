@@ -308,4 +308,27 @@ describe("GitHub Actions workflows", () => {
       }
     }
   });
+
+  test("workflow run scripts avoid GitHub Actions expression interpolation", () => {
+    const files = readdirSync(WORKFLOWS_DIR).filter(
+      (f) => f.endsWith(".yml") || f.endsWith(".yaml"),
+    );
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const wf = parseWorkflow(file);
+      for (const [jobName, job] of Object.entries(wf.jobs ?? {})) {
+        for (const step of job.steps ?? []) {
+          if (!step.run) continue;
+          const label = step.name
+            ? `${file} (${jobName} / ${step.name})`
+            : `${file} (${jobName})`;
+          expect(
+            step.run,
+            `${label}: pass values via env or built-in runner variables instead of \${{ ... }} in run`,
+          ).not.toContain("${{");
+        }
+      }
+    }
+  });
 });
